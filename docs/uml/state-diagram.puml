@@ -1,0 +1,40 @@
+@startuml
+[*] --> Menu
+Menu --> Ready : New Game / newGame()
+Menu --> Rules : Rules
+Rules --> Menu : Back
+Menu --> Settings : Settings
+Settings --> Menu : Back
+Menu --> [*] : Exit
+state "Live game" as Live {
+  [*] --> Ready
+  Ready --> Selected : select active piece
+  Selected --> Ready : cancel selection
+  Selected --> Selected : choose another piece / mode
+  Selected --> JumpTarget : choose first Double Jump landing
+  JumpTarget --> Selected : cancel first landing
+  Selected --> Promotion : destination requires promotion
+  Promotion --> Selected : cancel promotion
+  Selected --> Submit : complete action without promotion
+  JumpTarget --> Submit : complete second landing
+  Promotion --> Submit : choose promotion type
+  Submit --> Ready : accepted / ongoing
+  Submit --> Selected : rejected / show reason
+}
+Submit --> Finished : accepted / terminal
+Live --> Confirm : request restart, resign, replacement, menu or close
+Confirm --> Live[H*] : cancel / restore pending selection
+Confirm --> Ready : confirm restart or replacement / newGame()
+Confirm --> Finished : confirm resignation / resign()
+Confirm --> Menu : confirm menu return
+Confirm --> [*] : confirm close
+Finished --> Ready : New Game / Restart
+Finished --> Menu : Back
+Finished --> [*] : Close
+note right of Confirm
+Dialog remembers requested operation.
+No mutation on cancellation.
+History means UI selection history,
+not committed move history.
+end note
+@enduml

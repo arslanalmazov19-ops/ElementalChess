@@ -1,0 +1,65 @@
+@startuml
+actor Player
+participant "GameController / GameSession" as UI
+participant GameEngine as Engine
+participant TurnTransition as T
+participant AttackDetector as Attack
+participant RepetitionKeyFactory as Key
+participant OutcomeEvaluator as O
+participant LegalActionGenerator as L
+Player -> UI : complete move / ability request
+UI -> Engine : submit(currentState, action)
+alt terminal game
+  Engine --> UI : reject; unchanged state
+else live game
+  Engine -> T : tryAction(position, action)
+  group Pure candidate simulation
+    T -> T : validate geometry, targets, resources, effects
+    alt invalid request
+      T -> T : mark rejection
+    else valid request
+      T -> T : simulate action; update rights/counter/cost/cooldown
+      T -> Attack : acting king safe? (incl. required checkpoints)
+      Attack --> T : pre-expiry safety
+      alt pre-expiry safe
+        T -> T : decrement prior outgoing cooldowns
+        T -> T : switch side; expire incoming-owner effects
+        T -> Attack : previous acting king safe?
+        Attack --> T : post-expiry safety
+        alt post-expiry safe
+          T -> T : regenerate incoming mana; return candidate
+        else unsafe
+          T -> T : mark rejection
+        end
+      else unsafe
+        T -> T : mark rejection
+      end
+    end
+  end
+  T --> Engine : candidate or rejection
+  alt rejected
+    Engine --> UI : rejection; original snapshot
+  else accepted candidate
+    Engine -> Key : canonical key(candidate)
+    opt effective en passant evaluation
+      Key -> T : tryAction for EP candidates only
+      T --> Key : legality
+    end
+    Key --> Engine : normalized key
+    Engine -> Engine : append history and count key in new snapshot
+    Engine -> O : evaluate(candidate, counts)
+    O -> Attack : active king attacked?
+    Attack --> O : check status
+    O -> L : enumerate legal position actions
+    loop each candidate
+      L -> T : tryAction(position, candidate)
+      T --> L : legal or rejected
+    end
+    L --> O : legal action set
+    O --> Engine : mate/stalemate, then automatic draws, or ongoing
+    Engine --> UI : accepted final immutable snapshot
+    UI -> UI : publish once; clear pending selection
+  end
+end
+UI --> Player : render state or reason
+@enduml
