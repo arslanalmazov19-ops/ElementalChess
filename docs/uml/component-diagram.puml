@@ -1,0 +1,41 @@
+@startuml
+skinparam componentStyle rectangle
+package "elementalchess-app (Maven module)" {
+  [JavaFX views / controllers] as UI
+  [Game session and settings] as Session
+  UI --> Session
+}
+package "elementalchess-engine (Maven module)" {
+  [Engine facade] as API
+  [Immutable domain model] as Model
+  [Rule validation and transition] as Rules
+  [Legal action generation] as Legal
+  [Repetition and outcome] as Outcome
+  API --> Model
+  API --> Rules
+  API --> Legal
+  API --> Outcome
+  Rules --> Model
+  Legal --> Rules
+  Outcome --> Legal
+  Outcome --> Rules
+}
+[JavaFX 21] as FX
+[JUnit engine tests\n(test scope only)] as Tests
+UI --> FX
+Session --> API
+Tests --> API
+Tests --> Rules
+note bottom of API
+Java 21 only at runtime.
+No dependency on JavaFX or app.
+end note
+package "Deferred (not MVP)" {
+  [AI adapter] as AI
+  [Local persistence] as Save
+  [Audio / animation] as AV
+}
+AI ..> API : future
+Save ..> Model : future
+AV ..> Session : future
+@enduml

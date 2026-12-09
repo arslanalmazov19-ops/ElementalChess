@@ -1,0 +1,35 @@
+@startuml
+left to right direction
+actor "Local player\n(White or Black)" as Player
+rectangle "Elemental Chess - MVP" {
+  usecase "Start new game" as New
+  usecase "Play ordinary move" as Move
+  usecase "Cast ability" as Cast
+  usecase "Validate and commit action" as Validate
+  usecase "Choose promotion" as Promote
+  usecase "View board, status\nand history" as View
+  usecase "Read rules" as Rules
+  usecase "Change highlighting" as Settings
+  usecase "Restart game" as Restart
+  usecase "Resign" as Resign
+  usecase "Return to menu / exit" as Exit
+  usecase "Confirm live-game\ndiscard or resignation" as Confirm
+}
+Player --> New
+Player --> Move
+Player --> Cast
+Player --> View
+Player --> Rules
+Player --> Settings
+Player --> Restart
+Player --> Resign
+Player --> Exit
+Move ..> Validate : <<include>>
+Cast ..> Validate : <<include>>
+Promote ..> Move : <<extend>>\n[pawn reaches final rank]
+Promote ..> Cast : <<extend>>\n[Fire Dash reaches final rank]
+Confirm ..> New : <<extend>>\n[live game replaced]
+Confirm ..> Restart : <<extend>>\n[live game]
+Confirm ..> Exit : <<extend>>\n[live game]
+Resign ..> Confirm : <<include>>
+@enduml

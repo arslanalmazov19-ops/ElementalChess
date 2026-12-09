@@ -1,0 +1,106 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+package "engine (pure Java)" {
+  class GameEngine {
+    +newGame(): GameState
+    +legalActions(state): List<Action>
+    +submit(state, action): ActionResult
+    +inspectPiece(state, square)
+    +resign(state): GameState
+  }
+  class GameState {
+    position: Position
+    history: List<ActionRecord>
+    repetitionCounts: Map
+    outcome: Outcome
+  }
+  class Position {
+    activeColor: Color
+    mana: Map
+    quietHalfTurns: int
+  }
+  class Piece {
+    id: PieceId
+    type: PieceType
+    color: Color
+    cooldown: int
+    movementEligibility
+  }
+  class Effect {
+    kind: EffectKind
+    owner: Color
+    target: PieceId or Square
+    expiry: next owner turn
+  }
+  class CastlingRights
+  class EnPassantRight
+  class ActionRecord
+  enum Outcome {
+    ONGOING
+    CHECKMATE
+    STALEMATE
+    BARE_KINGS
+    REPETITION
+    QUIET_LIMIT
+    RESIGNATION
+  }
+  interface Action
+  class OrdinaryMove
+  class AbilityAction
+  class ActionResult
+  class TransitionResult
+  class TurnTransition {
+    +tryAction(position, action): TransitionResult
+  }
+  class LegalActionGenerator
+  class AttackDetector
+  class OrdinaryMoves
+  class AbilityRules
+  class RepetitionKeyFactory
+  class OutcomeEvaluator
+  Action <|.. OrdinaryMove
+  Action <|.. AbilityAction
+  GameState *-- Position
+  GameState *-- "0..*" ActionRecord
+  GameState --> Outcome
+  Position *-- "2..32" Piece
+  Position *-- "0..*" Effect
+  Position *-- CastlingRights
+  Position *-- "0..1" EnPassantRight
+  GameEngine ..> GameState
+  GameEngine ..> ActionResult
+  GameEngine ..> TurnTransition
+  GameEngine ..> LegalActionGenerator
+  GameEngine ..> RepetitionKeyFactory
+  GameEngine ..> OutcomeEvaluator
+  TurnTransition ..> TransitionResult
+  TurnTransition ..> OrdinaryMoves
+  TurnTransition ..> AbilityRules
+  TurnTransition ..> AttackDetector
+  LegalActionGenerator ..> OrdinaryMoves
+  LegalActionGenerator ..> AbilityRules
+  LegalActionGenerator ..> TurnTransition
+  RepetitionKeyFactory ..> TurnTransition : effective EP
+  OutcomeEvaluator ..> LegalActionGenerator
+  OutcomeEvaluator ..> AttackDetector
+}
+package "app (JavaFX)" {
+  class GameController
+  class BoardView
+  class GameSession
+  class SessionSettings
+  class PendingSelection
+  GameController --> GameSession
+  GameController --> BoardView
+  GameSession --> GameEngine
+  GameSession --> GameState : current snapshot
+  GameSession *-- SessionSettings
+  GameSession *-- "0..1" PendingSelection
+  BoardView ..> GameState : read only
+}
+note bottom of TurnTransition
+Pure simulation; no history, repetition
+or outcome evaluation.
+end note
+@enduml
