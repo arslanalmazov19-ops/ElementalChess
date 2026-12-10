@@ -34,3 +34,92 @@
     -fx-border-color: rgba(100, 181, 239, 0.16);
     -fx-border-radius: 8px;
 }
+
+.game-panel {
+    -fx-background-color: #23262D;
+    -fx-background-radius: 8px;
+    -fx-padding: 12px;
+    -fx-spacing: 10px;
+}
+
+.game-status {
+    -fx-text-fill: #F0F3F7;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.game-score {
+    -fx-text-fill: #F0F3F7;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.game-status-panel:check .game-status, .game-status-panel:mate .game-status,
+.game-status-panel:mate .game-score {
+    -fx-text-fill: #F3AAAA;
+}
+
+.game-status-panel:draw .game-status, .game-status-panel:draw .game-score {
+    -fx-text-fill: #90C9F2;
+}
+
+.history-title {
+    -fx-text-fill: #B7C2CE;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4px 0 0 0;
+}
+
+.move-list {
+    -fx-background-color: #1C1F25;
+    -fx-background-radius: 5px;
+    -fx-background-insets: 0;
+    -fx-padding: 3px;
+}
+
+.move-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #D5DBE5;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12px;
+    -fx-padding: 4px 7px;
+}
+
+.move-list .list-cell:filled:selected {
+    -fx-background-color: #2C4050;
+}
+
+.history-empty {
+    -fx-text-fill: #9DAAB9;
+    -fx-font-size: 12px;
+}
+
+.game-panel .button, .game-dialog .button {
+    -fx-background-color: #2D3B49;
+    -fx-background-radius: 5px;
+    -fx-border-color: rgba(100, 181, 239, 0.28);
+    -fx-border-radius: 5px;
+    -fx-text-fill: #F0F3F7;
+    -fx-padding: 6px 12px;
+}
+
+.game-panel .button:hover, .game-dialog .button:hover {
+    -fx-background-color: #374B5C;
+}
+
+.game-panel .button:focused, .game-dialog .button:focused {
+    -fx-border-color: #64B5EF;
+}
+
+.game-dialog {
+    -fx-background-color: #23262D;
+}
+
+.game-dialog .header-panel {
+    -fx-background-color: #17191E;
+}
+
+.game-dialog .label {
+    -fx-text-fill: #F0F3F7;
+}
