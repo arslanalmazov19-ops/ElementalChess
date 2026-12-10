@@ -6,7 +6,7 @@ import com.elementalchess.engine.model.Position.Square;
 import java.util.Objects;
 import java.util.Optional;
 
-public record Move(Square from, Square to, Optional<Type> promotion) {
+public record Move(Square from, Square to, Optional<Type> promotion) implements Action {
     public Move {
         Objects.requireNonNull(from);
         Objects.requireNonNull(to);

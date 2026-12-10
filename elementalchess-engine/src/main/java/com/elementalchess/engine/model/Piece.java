@@ -1,6 +1,6 @@
 package com.elementalchess.engine.model;
 
-/** An ordinary chess piece occupying a square. */
+/** The type and color of an occupied square. ReadyPosition tracks its identity in a game. */
 public record Piece(Type type, Color color) {
     public enum Type {
         KING, QUEEN, ROOK, BISHOP, KNIGHT, PAWN

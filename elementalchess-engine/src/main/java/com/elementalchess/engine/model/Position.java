@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** Immutable ready position. Only occupied squares are stored. */
+/** Immutable ordinary board and turn data, also used by classical move generation. */
 public record Position(Map<Square, Piece> pieces, Color activeColor, Set<CastlingRight> castlingRights,
                        Optional<EnPassantRight> enPassant, int quietHalfTurns) {
     public static final int SIZE = 8;
