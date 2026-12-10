@@ -5,6 +5,7 @@ import com.elementalchess.engine.model.Move;
 import com.elementalchess.engine.model.Piece;
 import com.elementalchess.engine.model.Piece.Color;
 import com.elementalchess.engine.model.Piece.Type;
+import com.elementalchess.engine.model.PieceId;
 import com.elementalchess.engine.model.Position;
 import com.elementalchess.engine.model.Position.EnPassantRight;
 import com.elementalchess.engine.model.Position.Square;
@@ -79,6 +80,10 @@ final class ChessFixtures {
 
     static Square square(String notation) {
         return new Square(notation.charAt(0) - 'a', notation.charAt(1) - '1');
+    }
+
+    static PieceId id(GameState state, String notation) {
+        return state.readyPosition().pieceIdAt(square(notation)).orElseThrow();
     }
 
     static Move move(String notation) {

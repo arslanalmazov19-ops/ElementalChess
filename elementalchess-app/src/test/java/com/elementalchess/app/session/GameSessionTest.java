@@ -45,4 +45,17 @@ class GameSessionTest {
         assertEquals(1, after.history().size());
         assertEquals(Color.BLACK, after.position().activeColor());
     }
+
+    @Test
+    void selectionAndCancellationDoNotRegenerateEitherPlayersMana() {
+        var session = new GameSession();
+        var initial = session.state();
+        session.select(E2);
+        assertEquals(E2, session.selected());
+        session.select(E2);
+        assertSame(initial, session.state());
+        assertEquals(6, session.state().mana(Color.WHITE));
+        assertEquals(5, session.state().mana(Color.BLACK));
+        assertEquals(0, session.state().readyPosition().halfTurn());
+    }
 }

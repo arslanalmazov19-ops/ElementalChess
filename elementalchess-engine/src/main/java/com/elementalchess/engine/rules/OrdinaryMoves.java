@@ -30,10 +30,14 @@ public final class OrdinaryMoves {
     }
 
     public static Stream<Transition> legalMoves(Position position) {
+        return legalMoves(position, Set.of());
+    }
+
+    public static Stream<Transition> legalMoves(Position position, Set<Square> walls) {
         return SQUARES.stream()
                 .filter(from -> position.pieceAt(from).filter(piece -> piece.color() == position.activeColor()).isPresent())
                 .flatMap(from -> candidates(position.pieces().get(from), from))
-                .map(move -> tryMove(position, move))
+                .map(move -> tryMove(position, move, walls))
                 .flatMap(Optional::stream);
     }
 
@@ -47,6 +51,10 @@ public final class OrdinaryMoves {
 
     /** Simulates one action, without updating game history, repetition counts or outcome. */
     public static Optional<Transition> tryMove(Position position, Move move) {
+        return tryMove(position, move, Set.of());
+    }
+
+    public static Optional<Transition> tryMove(Position position, Move move, Set<Square> walls) {
         Map<Square, Piece> pieces = position.pieces();
         Square from = move.from();
         Square to = move.to();
@@ -54,7 +62,7 @@ public final class OrdinaryMoves {
         Piece target = pieces.get(to);
         if (piece == null || piece.color() != position.activeColor() || from.equals(to)
                 || (target != null && (target.color() == piece.color() || target.type() == Type.KING))
-                || !validPromotion(piece, move)) {
+                || !validPromotion(piece, to, move.promotion()) || walls.contains(to)) {
             return Optional.empty();
         }
 
@@ -62,10 +70,10 @@ public final class OrdinaryMoves {
         CastlingRight castling = null;
         if (piece.type() == Type.PAWN) {
             if (to.file() == from.file()) {
-                if (!canAdvancePawn(pieces, piece.color(), from, to)) {
+                if (!canAdvancePawn(pieces, piece.color(), from, to, walls)) {
                     return Optional.empty();
                 }
-            } else if (!AttackDetector.attacks(pieces, piece, from, to)) {
+            } else if (!AttackDetector.attacks(pieces, piece, from, to, walls)) {
                 return Optional.empty();
             } else if (captureSquare == null) {
                 captureSquare = enPassantCapture(position, from, to);
@@ -74,15 +82,23 @@ public final class OrdinaryMoves {
                 }
             }
         } else if (piece.type() == Type.KING && Math.abs(to.file() - from.file()) == 2) {
-            castling = legalCastling(position, move, piece.color());
+            castling = legalCastling(position, move, piece.color(), walls);
             if (castling == null) {
                 return Optional.empty();
             }
-        } else if (!AttackDetector.attacks(pieces, piece, from, to)) {
+        } else if (!AttackDetector.attacks(pieces, piece, from, to, walls)) {
             return Optional.empty();
         }
 
-        var updated = new HashMap<>(pieces);
+        return simulate(position, move, piece, captureSquare, castling, walls);
+    }
+
+    // Shared board relocation after geometry and capture-square validation by the action's rule.
+    static Optional<Transition> simulate(Position position, Move move, Piece piece, Square captureSquare,
+                                         CastlingRight castling, Set<Square> walls) {
+        Square from = move.from();
+        Square to = move.to();
+        var updated = new HashMap<>(position.pieces());
         updated.remove(from);
         Capture capture = null;
         if (captureSquare != null) {
@@ -94,11 +110,11 @@ public final class OrdinaryMoves {
             updated.put(castling.rookDestination(), updated.remove(castling.rookHome()));
         }
         Square king = piece.type() == Type.KING ? to : AttackDetector.kingSquare(updated, piece.color());
-        if (AttackDetector.isAttacked(updated, king, piece.color().opponent())) {
+        if (AttackDetector.isAttacked(updated, king, piece.color().opponent(), walls)) {
             return Optional.empty();
         }
 
-        Optional<EnPassantRight> enPassant = newEnPassantRight(piece, move);
+        Optional<EnPassantRight> enPassant = newEnPassantRight(arriving, move);
         int quietHalfTurns = piece.type() == Type.PAWN || capture != null ? 0 : position.quietHalfTurns() + 1;
         var next = new Position(updated, piece.color().opponent(),
                 remainingRights(position, piece, from, capture), enPassant, quietHalfTurns);
@@ -107,22 +123,21 @@ public final class OrdinaryMoves {
     }
 
     public static boolean hasLegalEnPassant(Position position) {
+        return enPassantCandidates(position).anyMatch(move -> tryMove(position, move).isPresent());
+    }
+
+    public static Stream<Move> enPassantCandidates(Position position) {
         EnPassantRight right = position.enPassant().orElse(null);
         if (right == null || position.pieces().containsKey(right.crossed())) {
-            return false;
+            return Stream.empty();
         }
         int file = right.landing().file();
-        for (int offset : new int[]{-1, 1}) {
-            int adjacent = file + offset;
-            if (adjacent >= 0 && adjacent < Position.SIZE) {
-                Square from = new Square(adjacent, right.landing().rank());
-                if (enPassantCapture(position, from, right.crossed()) != null
-                        && tryMove(position, new Move(from, right.crossed())).isPresent()) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return IntStream.of(file - 1, file + 1)
+                .filter(adjacent -> adjacent >= 0 && adjacent < Position.SIZE)
+                .mapToObj(adjacent -> new Square(adjacent, right.landing().rank()))
+                .filter(from -> enPassantCapture(position, from, right.crossed()) != null)
+                .flatMap(from -> promotionChoices(position.pieces().get(from), right.crossed())
+                        .map(promotion -> new Move(from, right.crossed(), promotion)));
     }
 
     private static Square enPassantCapture(Position position, Square from, Square to) {
@@ -139,62 +154,74 @@ public final class OrdinaryMoves {
                 ? right.landing() : null;
     }
 
-    private static boolean canAdvancePawn(Map<Square, Piece> pieces, Color color, Square from, Square to) {
+    private static boolean canAdvancePawn(Map<Square, Piece> pieces, Color color, Square from, Square to,
+                                          Set<Square> walls) {
         if (pieces.containsKey(to)) {
             return false;
         }
         int step = color.pawnStep();
         int distance = to.rank() - from.rank();
-        return distance == step || (distance == 2 * step && from.rank() == color.homeRank() + step
-                && !pieces.containsKey(new Square(from.file(), from.rank() + step)));
+        if (distance == step) {
+            return true;
+        }
+        if (distance != 2 * step || from.rank() != color.homeRank() + step) {
+            return false;
+        }
+        Square crossed = new Square(from.file(), from.rank() + step);
+        return !pieces.containsKey(crossed) && !walls.contains(crossed);
     }
 
     private static boolean promotes(Piece piece, Square to) {
         return piece.type() == Type.PAWN && to.rank() == piece.color().opponent().homeRank();
     }
 
-    private static boolean validPromotion(Piece piece, Move move) {
-        return promotes(piece, move.to())
-                ? move.promotion().filter(PROMOTIONS::contains).isPresent()
-                : move.promotion().isEmpty();
+    static Stream<Optional<Type>> promotionChoices(Piece piece, Square to) {
+        return promotes(piece, to) ? PROMOTIONS.stream().map(Optional::of) : Stream.of(Optional.empty());
+    }
+
+    static boolean validPromotion(Piece piece, Square to, Optional<Type> promotion) {
+        return promotes(piece, to) ? promotion.filter(PROMOTIONS::contains).isPresent() : promotion.isEmpty();
     }
 
     private static Optional<EnPassantRight> newEnPassantRight(Piece piece, Move move) {
         Square from = move.from();
         Square to = move.to();
-        if (piece.type() == Type.PAWN && Math.abs(to.rank() - from.rank()) == 2) {
+        if (piece.type() == Type.PAWN && from.file() == to.file()
+                && to.rank() - from.rank() == 2 * piece.color().pawnStep()) {
             return Optional.of(new EnPassantRight(to, new Square(from.file(), from.rank() + piece.color().pawnStep())));
         }
         return Optional.empty();
     }
 
-    private static CastlingRight legalCastling(Position position, Move move, Color color) {
+    private static CastlingRight legalCastling(Position position, Move move, Color color, Set<Square> walls) {
         for (CastlingRight right : position.castlingRights()) {
             if (right.color() == color && right.kingHome().equals(move.from())
-                    && right.kingDestination().equals(move.to()) && safeCastlingTransit(position, right)) {
+                    && right.kingDestination().equals(move.to()) && safeCastlingTransit(position, right, walls)) {
                 return right;
             }
         }
         return null;
     }
 
-    private static boolean safeCastlingTransit(Position position, CastlingRight right) {
+    private static boolean safeCastlingTransit(Position position, CastlingRight right, Set<Square> walls) {
         Map<Square, Piece> pieces = position.pieces();
         Square from = right.kingHome();
         Square rook = right.rookHome();
         Color opponent = right.color().opponent();
-        if (!isPiece(pieces.get(rook), Type.ROOK, right.color()) || AttackDetector.isAttacked(pieces, from, opponent)) {
+        if (!isPiece(pieces.get(rook), Type.ROOK, right.color())
+                || AttackDetector.isAttacked(pieces, from, opponent, walls)) {
             return false;
         }
         int step = Integer.compare(rook.file(), from.file());
         for (int file = from.file() + step; file != rook.file(); file += step) {
-            if (pieces.containsKey(new Square(file, from.rank()))) {
+            Square square = new Square(file, from.rank());
+            if (pieces.containsKey(square) || walls.contains(square)) {
                 return false;
             }
         }
         var transit = new HashMap<>(pieces);
         transit.put(right.rookDestination(), transit.remove(from));
-        return !AttackDetector.isAttacked(transit, right.rookDestination(), opponent);
+        return !AttackDetector.isAttacked(transit, right.rookDestination(), opponent, walls);
     }
 
     private static Set<CastlingRight> remainingRights(Position position, Piece moving, Square from, Capture capture) {
