@@ -170,18 +170,9 @@ final class PixelPieces {
     }
 
     static void draw(GraphicsContext graphics, Piece piece, int x, int y, int square) {
-        Sprite sprite = switch (piece.type()) {
-            case KING -> KING;
-            case QUEEN -> QUEEN;
-            case ROOK -> ROOK;
-            case BISHOP -> BISHOP;
-            case KNIGHT -> KNIGHT;
-            case PAWN -> PAWN;
-        };
+        Sprite sprite = spriteFor(piece.type());
         boolean white = piece.color() == Piece.Color.WHITE;
-        int preferredExtent = Math.max(2 * SPRITE_SIZE, square * 4 / 5);
-        int availableExtent = Math.max(1, square - 3);
-        int extent = Math.min(preferredExtent, availableExtent);
+        int extent = spriteExtent(square);
         int inset = (square - extent) / 2;
         double pixel = (double) extent / SPRITE_SIZE;
         Color fill = white ? WHITE_FILL : BLACK_FILL;
@@ -195,6 +186,52 @@ final class PixelPieces {
         Color inlayEdge = white ? IVORY_INLAY_EDGE : OUTLINE;
         drawMask(graphics, sprite.symbol(), symbolX, symbolY, detailPixel,
                 sprite.accent(), sprite.highlight(), inlayEdge, 0);
+    }
+
+    static void drawSpectralSilhouette(GraphicsContext graphics, Piece.Type type, int x, int y, int square, Color color) {
+        String[] rows = spriteFor(type).silhouette();
+        int extent = spriteExtent(square);
+        int inset = (square - extent) / 2;
+        double pixel = (double) extent / SPRITE_SIZE;
+        graphics.setFill(color);
+        for (int row = 0; row < rows.length; row++) {
+            String mask = rows[row];
+            int top = (int) Math.round(y + inset + row * pixel);
+            int bottom = (int) Math.round(y + inset + (row + 1) * pixel);
+            for (int column = 0; column < mask.length(); column++) {
+                if (mask.charAt(column) == '.') continue;
+                int start = column;
+                while (column + 1 < mask.length() && mask.charAt(column + 1) != '.') column++;
+                int left = (int) Math.round(x + inset + start * pixel);
+                int right = (int) Math.round(x + inset + (column + 1) * pixel);
+                graphics.fillRect(left - 1, top - 1, right - left + 2, bottom - top + 2);
+            }
+        }
+    }
+
+    private static int spriteExtent(int square) {
+        int preferred = Math.max(2 * SPRITE_SIZE, square * 4 / 5);
+        return Math.min(preferred, Math.max(1, square - 3));
+    }
+
+    static void drawSymbol(GraphicsContext graphics, Piece.Type type, double width, double height) {
+        Sprite sprite = spriteFor(type);
+        String[] symbol = sprite.symbol();
+        int columns = symbol[0].length();
+        double pixel = Math.floor(Math.min(width / columns, height / symbol.length));
+        drawMask(graphics, symbol, (width - columns * pixel) / 2, (height - symbol.length * pixel) / 2,
+                pixel, sprite.accent(), sprite.highlight(), OUTLINE, 0);
+    }
+
+    private static Sprite spriteFor(Piece.Type type) {
+        return switch (type) {
+            case KING -> KING;
+            case QUEEN -> QUEEN;
+            case ROOK -> ROOK;
+            case BISHOP -> BISHOP;
+            case KNIGHT -> KNIGHT;
+            case PAWN -> PAWN;
+        };
     }
 
     private static void drawMask(GraphicsContext graphics, String[] rows, double x, double y,

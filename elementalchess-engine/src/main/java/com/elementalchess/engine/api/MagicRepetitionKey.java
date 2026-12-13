@@ -16,7 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-record MagicRepetitionKey(RepetitionKey board, Mana mana, Map<Square, Integer> cooldowns, Set<EffectKey> effects) {
+record MagicRepetitionKey(RepetitionKey board, Mana mana, Map<Square, Integer> cooldowns, Set<EffectKey> effects,
+                          boolean beforeFirstMove) {
     static MagicRepetitionKey of(ReadyPosition ready) {
         var position = ready.board();
         var rights = position.castlingRights().stream().filter(ready::hasOriginalCastlingPieces)
@@ -35,7 +36,7 @@ record MagicRepetitionKey(RepetitionKey board, Mana mana, Map<Square, Integer> c
         });
         var effects = ready.magic().effects().stream()
                 .map(effect -> effectKey(ready, effect)).collect(Collectors.toUnmodifiableSet());
-        return new MagicRepetitionKey(boardKey, ready.magic().mana(), Map.copyOf(cooldowns), effects);
+        return new MagicRepetitionKey(boardKey, ready.magic().mana(), Map.copyOf(cooldowns), effects, ready.halfTurn() == 0);
     }
 
     private static EffectKey effectKey(ReadyPosition position, Effect effect) {
@@ -43,7 +44,7 @@ record MagicRepetitionKey(RepetitionKey board, Mana mana, Map<Square, Integer> c
             case PieceTarget target -> position.squareOf(target.id()).orElseThrow();
             case CellTarget target -> target.square();
         };
-        return new EffectKey(effect.kind(), effect.owner(), square, effect.expiresAt() - position.halfTurn());
+        return new EffectKey(effect.kind(), effect.owner(), square, effect.remainingHalfTurns(position.halfTurn()));
     }
 
     record EffectKey(Effect.Kind kind, Color owner, Square target, long remainingHalfTurns) {

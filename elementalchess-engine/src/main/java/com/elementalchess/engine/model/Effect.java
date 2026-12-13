@@ -14,17 +14,38 @@ public record Effect(Kind kind, Color owner, Target target, long createdAt) {
         if ((kind == Kind.STONE_WALL) != (target instanceof CellTarget)) {
             throw new IllegalArgumentException("Invalid target type for " + kind);
         }
-        if (createdAt < 0 || createdAt > Long.MAX_VALUE - 2) {
+        if (createdAt < 0 || createdAt > Long.MAX_VALUE - kind.duration) {
             throw new IllegalArgumentException("Invalid creation half-turn");
         }
     }
 
     public long expiresAt() {
-        return createdAt + 2;
+        return createdAt + kind.duration;
+    }
+
+    public long remainingHalfTurns(long halfTurn) {
+        return Math.max(0, expiresAt() - halfTurn);
+    }
+
+    /** Remaining turns of the side that can hit the shield or is affected by Freeze/Stun. */
+    public int remainingOpponentTurns(long halfTurn, Color activeColor) {
+        long remaining = remainingHalfTurns(halfTurn);
+        return (int) (remaining / 2 + (activeColor != owner ? remaining % 2 : 0));
     }
 
     public enum Kind {
-        SHIELD, FREEZE, STONE_WALL
+        SHIELD(4),
+        FREEZE(2),
+        // The collision ends the current turn, then the attacker misses its next turn.
+        STUN(3),
+        // Explicit terrain in synthetic positions. No ability creates it in v3.
+        STONE_WALL(2);
+
+        private final int duration;
+
+        Kind(int duration) {
+            this.duration = duration;
+        }
     }
 
     public sealed interface Target permits PieceTarget, CellTarget {

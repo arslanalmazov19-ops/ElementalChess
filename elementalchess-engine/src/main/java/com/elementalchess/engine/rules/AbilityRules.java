@@ -2,7 +2,6 @@ package com.elementalchess.engine.rules;
 
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.AbilityAction;
-import com.elementalchess.engine.model.Effect;
 import com.elementalchess.engine.model.Effect.Kind;
 import com.elementalchess.engine.model.Move;
 import com.elementalchess.engine.model.Piece;
@@ -25,6 +24,11 @@ public final class AbilityRules {
     private AbilityRules() {
     }
 
+    public static Ability forCaster(ReadyPosition ready, PieceId id, Piece piece) {
+        return piece.type() == Piece.Type.PAWN && ready.magic().affects(Kind.FREEZE, id)
+                ? Ability.SELF_THAW : Ability.forPiece(piece.type());
+    }
+
     public static Set<Restriction> restrictions(ReadyPosition ready, PieceId id, Color owner, Ability ability) {
         var reasons = EnumSet.noneOf(Restriction.class);
         if (owner != ready.board().activeColor()) {
@@ -36,75 +40,108 @@ public final class AbilityRules {
         if (ready.magic().cooldown(id) > 0) {
             reasons.add(Restriction.COOLDOWN);
         }
-        if (ready.magic().affects(Kind.FREEZE, id)) {
+        if (ability != Ability.SELF_THAW && ready.magic().affects(Kind.FREEZE, id)) {
             reasons.add(Restriction.FROZEN);
+        }
+        if (ready.magic().affects(Kind.STUN, id)) {
+            reasons.add(Restriction.STUNNED);
         }
         return reasons;
     }
 
     /** Geometry candidates are passed back through the same simulation used for submitted actions. */
-    public static Stream<AbilityAction> candidates(Position board, PieceId id, Ability ability, Piece piece, Square from) {
+    public static Stream<AbilityAction> candidates(ReadyPosition ready, PieceId id, Ability ability, Piece piece,
+                                                    Square from, Set<Square> walls) {
+        Position board = ready.board();
         return switch (ability) {
             case FIRE_DASH -> destination(from.file(), from.rank() + 2 * piece.color().pawnStep()).stream()
                     .flatMap(target -> OrdinaryMoves.promotionChoices(piece, target)
                             .map(promotion -> new AbilityAction(id, ability, target, Optional.empty(), promotion)));
+            case SELF_THAW -> Stream.concat(Stream.of(new AbilityAction(id, ability, from)),
+                    IntStream.rangeClosed(1, 2).mapToObj(distance ->
+                                    destination(from.file(), from.rank() + distance * piece.color().pawnStep()))
+                            .flatMap(Optional::stream)
+                            .flatMap(target -> OrdinaryMoves.promotionChoices(piece, target)
+                                    .map(promotion -> new AbilityAction(id, ability, target, Optional.empty(), promotion))));
             case DOUBLE_JUMP -> knightLandings(from).stream()
                     .flatMap(middle -> knightLandings(middle).stream().filter(target -> !from.equals(target))
                             .map(target -> new AbilityAction(id, ability, target, Optional.of(middle), Optional.empty())));
             case TELEPORTATION -> nearby(from, 2).filter(target -> !target.equals(from))
                     .map(target -> new AbilityAction(id, ability, target));
-            case STONE_WALL -> nearby(from, 1).filter(target -> orthogonallyAdjacent(from, target))
+            case PIERCING_STRIKE, ROYAL_SHIELD -> board.pieces().keySet().stream()
                     .map(target -> new AbilityAction(id, ability, target));
-            case ICE_FREEZE, ROYAL_SHIELD -> board.pieces().keySet().stream()
-                    .map(target -> new AbilityAction(id, ability, target));
+            case ICE_FREEZE -> board.pieces().keySet().stream()
+                    .filter(target -> controlTarget(ready, ability, from, target, piece, walls).isPresent())
+                    .flatMap(target -> {
+                        var victim = ready.pieceIds().get(target);
+                        var stationary = Stream.of(new AbilityAction(id, ability, target));
+                        if (ready.magic().affects(Kind.SHIELD, victim)) {
+                            return stationary;
+                        }
+                        var moving = OrdinaryMoves.candidates(piece, from).filter(move ->
+                                        AttackDetector.attacks(board.pieces(), piece, from, move.to(), walls))
+                                .map(move -> new AbilityAction(id, ability, target, Optional.empty(),
+                                        Optional.empty(), Optional.of(move.to())));
+                        return Stream.concat(stationary, moving);
+                    });
         };
     }
 
-    public static Optional<OrdinaryMoves.Transition> simulateMovement(Position board, AbilityAction action, Square from,
+    public static Optional<OrdinaryMoves.Transition> simulateMovement(ReadyPosition ready, AbilityAction action, Square from,
                                                                       Piece caster, Set<Square> walls) {
+        if (action.followUp().isPresent()) {
+            return Optional.empty();
+        }
+        var board = ready.board();
         return switch (action.ability()) {
             case FIRE_DASH -> fireDash(board, action, from, caster, walls);
-            case DOUBLE_JUMP -> doubleJump(board, action, from, caster, walls);
+            case DOUBLE_JUMP -> doubleJump(ready, action, from, caster, walls);
             case TELEPORTATION -> teleport(board, action, from, caster, walls);
+            case PIERCING_STRIKE -> pierce(ready, action, from, caster, walls);
             default -> Optional.empty();
         };
     }
 
-    public static Optional<Effect> stationaryEffect(ReadyPosition ready, AbilityAction action, Square from,
-                                                    Piece caster, Set<Square> walls) {
-        if (action.intermediate().isPresent() || action.promotion().isPresent()) {
-            return Optional.empty();
-        }
-        return switch (action.ability()) {
-            case STONE_WALL -> stoneWall(ready, from, action.target(), walls);
-            case ICE_FREEZE -> pieceEffect(ready, from, action.target(), caster, walls, Kind.FREEZE);
-            case ROYAL_SHIELD -> pieceEffect(ready, from, action.target(), caster, walls, Kind.SHIELD);
-            default -> Optional.empty();
-        };
-    }
-
-    private static Optional<Effect> stoneWall(ReadyPosition ready, Square from, Square target, Set<Square> walls) {
-        if (!orthogonallyAdjacent(from, target) || !empty(ready.board(), target, walls)) {
-            return Optional.empty();
-        }
-        return Optional.of(new Effect(Kind.STONE_WALL, ready.board().activeColor(), new Effect.CellTarget(target),
-                ready.halfTurn()));
-    }
-
-    private static Optional<Effect> pieceEffect(ReadyPosition ready, Square from, Square target, Piece caster,
-                                                Set<Square> walls, Kind kind) {
+    public static Optional<PieceId> controlTarget(ReadyPosition ready, Ability ability, Square from, Square target,
+                                                   Piece caster, Set<Square> walls) {
         var pieces = ready.board().pieces();
         Piece victim = pieces.get(target);
         if (victim == null || victim.type() == Piece.Type.KING) {
             return Optional.empty();
         }
-        boolean eligible = switch (kind) {
-            case FREEZE -> victim.color() != caster.color() && AttackDetector.attacks(pieces, caster, from, target, walls);
-            case SHIELD -> victim.color() == caster.color();
-            case STONE_WALL -> false;
+        boolean eligible = switch (ability) {
+            case ICE_FREEZE -> victim.color() != caster.color() && AttackDetector.attacks(pieces, caster, from, target, walls);
+            case ROYAL_SHIELD -> victim.color() == caster.color();
+            default -> false;
         };
-        return eligible ? ready.pieceIdAt(target).map(id -> new Effect(kind, caster.color(),
-                new Effect.PieceTarget(id), ready.halfTurn())) : Optional.empty();
+        return eligible ? ready.pieceIdAt(target) : Optional.empty();
+    }
+
+    private static Optional<OrdinaryMoves.Transition> pierce(ReadyPosition ready, AbilityAction action, Square from,
+                                                              Piece rook, Set<Square> walls) {
+        var board = ready.board();
+        Square to = action.target();
+        Piece victim = board.pieces().get(to);
+        if (action.intermediate().isPresent() || action.promotion().isPresent()
+                || victim == null || victim.color() == rook.color() || victim.type() == Piece.Type.KING
+                || walls.contains(to) || (from.file() != to.file() && from.rank() != to.rank())) {
+            return Optional.empty();
+        }
+        int fileStep = Integer.compare(to.file(), from.file());
+        int rankStep = Integer.compare(to.rank(), from.rank());
+        int allies = 0;
+        for (int file = from.file() + fileStep, rank = from.rank() + rankStep;
+                file != to.file() || rank != to.rank(); file += fileStep, rank += rankStep) {
+            var cell = new Square(file, rank);
+            var blocker = board.pieces().get(cell);
+            if (walls.contains(cell) || (blocker != null && blocker.color() != rook.color())) {
+                return Optional.empty();
+            }
+            if (blocker != null && ++allies > 1) {
+                return Optional.empty();
+            }
+        }
+        return allies == 1 ? capture(ready, new Move(from, to), rook, to, walls, false) : Optional.empty();
     }
 
     private static Optional<OrdinaryMoves.Transition> teleport(Position board, AbilityAction action, Square from,
@@ -119,10 +156,6 @@ public final class AbilityRules {
 
     private static boolean freeSingleTarget(Position board, AbilityAction action, Set<Square> walls) {
         return action.intermediate().isEmpty() && action.promotion().isEmpty() && empty(board, action.target(), walls);
-    }
-
-    private static boolean orthogonallyAdjacent(Square from, Square to) {
-        return Math.abs(to.file() - from.file()) + Math.abs(to.rank() - from.rank()) == 1;
     }
 
     private static Stream<Square> nearby(Square origin, int radius) {
@@ -148,8 +181,9 @@ public final class AbilityRules {
         return OrdinaryMoves.simulate(board, new Move(from, target, action.promotion()), pawn, null, null, walls);
     }
 
-    private static Optional<OrdinaryMoves.Transition> doubleJump(Position board, AbilityAction action, Square from,
+    private static Optional<OrdinaryMoves.Transition> doubleJump(ReadyPosition ready, AbilityAction action, Square from,
                                                                 Piece knight, Set<Square> walls) {
+        var board = ready.board();
         Square middle = action.intermediate().orElse(null);
         Square target = action.target();
         if (middle == null || action.promotion().isPresent() || from.equals(target)
@@ -169,8 +203,14 @@ public final class AbilityRules {
         if (AttackDetector.isAttacked(interim, king, knight.color().opponent(), walls)) {
             return Optional.empty();
         }
-        return OrdinaryMoves.simulate(board, new Move(from, target), knight, victim == null ? null : target,
-                null, walls);
+        return capture(ready, new Move(from, target), knight, victim == null ? null : target, walls, true);
+    }
+
+    private static Optional<OrdinaryMoves.Transition> capture(ReadyPosition ready, Move move, Piece piece, Square target,
+                                                               Set<Square> walls, boolean nonlinear) {
+        return target != null && ready.magic().affects(Kind.SHIELD, ready.pieceIds().get(target))
+                ? OrdinaryMoves.collide(ready.board(), move, piece, target, walls, nonlinear)
+                : OrdinaryMoves.simulate(ready.board(), move, piece, target, null, walls);
     }
 
     private static boolean empty(Position board, Square square, Set<Square> walls) {
@@ -197,6 +237,7 @@ public final class AbilityRules {
         WRONG_TURN,
         INSUFFICIENT_MANA,
         COOLDOWN,
-        FROZEN
+        FROZEN,
+        STUNNED
     }
 }

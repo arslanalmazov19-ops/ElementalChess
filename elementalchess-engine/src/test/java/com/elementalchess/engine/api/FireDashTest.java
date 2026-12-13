@@ -111,13 +111,13 @@ class FireDashTest {
     }
 
     @Test
-    void frozenPawnCannotCast() {
+    void frozenPawnCannotUseFireDashButCanChooseSelfThaw() {
         var start = magicGame(EN_PASSANT);
         var pawn = id(start, "e4");
         var freeze = new Effect(Effect.Kind.FREEZE, BLACK, new Effect.PieceTarget(pawn), 0);
         var state = ENGINE.newGame(withMagic(start,
                 new MagicState(new Mana(6, 5), Map.of(), Set.of(freeze)), 1), GameMode.MAGIC);
-        assertEquals(List.of(AbilityStatus.Reason.FROZEN), ENGINE.inspectAbility(state, pawn).orElseThrow().reasons());
+        assertEquals(com.elementalchess.engine.model.Ability.SELF_THAW, ENGINE.inspectAbility(state, pawn).orElseThrow().ability());
         rejectCast(state, dash(state, "e4", "e6"), ABILITY_UNAVAILABLE);
     }
 
@@ -167,7 +167,7 @@ class FireDashTest {
     }
 
     @Test
-    void shieldedPawnRetainsItsShieldAndGrantsAnIneffectiveEnPassantRight() {
+    void shieldedPawnLosesShieldAndGrantsEnPassantRightOnDash() {
         var start = magicGame(EN_PASSANT);
         var pawn = id(start, "e4");
         var shield = new Effect(Effect.Kind.SHIELD, WHITE, new Effect.PieceTarget(pawn), 1);
@@ -175,14 +175,14 @@ class FireDashTest {
                 new MagicState(new Mana(6, 5), Map.of(), Set.of(shield)), 1), GameMode.MAGIC);
         var advanced = cast(before, dash(before, "e4", "e6"));
         assertTrue(advanced.position().enPassant().isPresent());
-        assertTrue(advanced.readyPosition().magic().affects(Effect.Kind.SHIELD, pawn));
-        assertTrue(MagicRepetitionKey.of(advanced.readyPosition()).board().enPassant().isEmpty());
-        reject(advanced, move("d6e5"));
+        assertFalse(advanced.readyPosition().magic().affects(Effect.Kind.SHIELD, pawn));
+        assertTrue(MagicRepetitionKey.of(advanced.readyPosition()).board().enPassant().isPresent());
+        assertEquals(Optional.of(pawn), play(advanced, "d6e5").history().getLast().capture().orElseThrow().pieceId());
     }
 
     @ParameterizedTest
     @EnumSource(value = Type.class, names = {"QUEEN", "ROOK", "BISHOP", "KNIGHT"})
-    void promotionIsAtomicAndInheritsIdentityEffectAndNewCooldown(Type type) {
+    void promotionIsAtomicKeepsIdentityAndStartsCooldownButDropsShield(Type type) {
         var start = magicGame(PROMOTION);
         var pawn = id(start, "a6");
         var shield = new Effect(Effect.Kind.SHIELD, WHITE, new Effect.PieceTarget(pawn), 1);
@@ -199,7 +199,7 @@ class FireDashTest {
         assertEquals(1, after.history().size());
         assertEquals(action, after.history().getFirst().action());
         assertEquals(Optional.of(type), after.history().getFirst().move().promotion());
-        assertTrue(after.readyPosition().magic().affects(Effect.Kind.SHIELD, pawn));
+        assertFalse(after.readyPosition().magic().affects(Effect.Kind.SHIELD, pawn));
         assertTrue(after.position().enPassant().isEmpty());
         var status = ENGINE.inspectAbility(after, pawn).orElseThrow();
         assertEquals(type, status.ability().pieceType());

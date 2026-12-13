@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public final class OrdinaryMoves {
+    private static final Predicate<Square> UNPROTECTED = square -> false;
     private static final List<Type> PROMOTIONS = List.of(Type.QUEEN, Type.ROOK, Type.BISHOP, Type.KNIGHT);
     private static final List<Square> SQUARES = IntStream.range(0, Position.SIZE * Position.SIZE)
             .mapToObj(index -> new Square(index % Position.SIZE, index / Position.SIZE))
@@ -34,17 +36,25 @@ public final class OrdinaryMoves {
     }
 
     public static Stream<Transition> legalMoves(Position position, Set<Square> walls) {
+        return legalMoves(position, walls, UNPROTECTED);
+    }
+
+    public static Stream<Transition> legalMoves(Position position, Set<Square> walls, Predicate<Square> shielded) {
         return SQUARES.stream()
                 .filter(from -> position.pieceAt(from).filter(piece -> piece.color() == position.activeColor()).isPresent())
-                .flatMap(from -> candidates(position.pieces().get(from), from))
-                .map(move -> tryMove(position, move, walls))
+                .flatMap(from -> candidates(position.pieces().get(from), from, shielded))
+                .map(move -> tryMove(position, move, walls, shielded))
                 .flatMap(Optional::stream);
     }
 
-    private static Stream<Move> candidates(Piece piece, Square from) {
+    static Stream<Move> candidates(Piece piece, Square from) {
+        return candidates(piece, from, UNPROTECTED);
+    }
+
+    private static Stream<Move> candidates(Piece piece, Square from, Predicate<Square> shielded) {
         return SQUARES.stream()
                 .filter(to -> !from.equals(to))
-                .flatMap(to -> promotes(piece, to)
+                .flatMap(to -> promotes(piece, to) && !shielded.test(to)
                         ? PROMOTIONS.stream().map(type -> new Move(from, to, type))
                         : Stream.of(new Move(from, to)));
     }
@@ -55,6 +65,10 @@ public final class OrdinaryMoves {
     }
 
     public static Optional<Transition> tryMove(Position position, Move move, Set<Square> walls) {
+        return tryMove(position, move, walls, UNPROTECTED);
+    }
+
+    public static Optional<Transition> tryMove(Position position, Move move, Set<Square> walls, Predicate<Square> shielded) {
         Map<Square, Piece> pieces = position.pieces();
         Square from = move.from();
         Square to = move.to();
@@ -62,7 +76,11 @@ public final class OrdinaryMoves {
         Piece target = pieces.get(to);
         if (piece == null || piece.color() != position.activeColor() || from.equals(to)
                 || (target != null && (target.color() == piece.color() || target.type() == Type.KING))
-                || !validPromotion(piece, to, move.promotion()) || walls.contains(to)) {
+                || walls.contains(to)) {
+            return Optional.empty();
+        }
+        if (!validPromotion(piece, to, move.promotion())
+                && !(target != null && move.promotion().isEmpty() && promotes(piece, to) && shielded.test(to))) {
             return Optional.empty();
         }
 
@@ -90,7 +108,41 @@ public final class OrdinaryMoves {
             return Optional.empty();
         }
 
+        if (captureSquare != null && shielded.test(captureSquare)) {
+            return move.promotion().isPresent() ? Optional.empty()
+                    : collide(position, move, piece, captureSquare, walls, piece.type() == Type.KNIGHT);
+        }
         return simulate(position, move, piece, captureSquare, castling, walls);
+    }
+
+    static Optional<Transition> collide(Position board, Move attempted, Piece piece, Square shield, Set<Square> walls,
+                                        boolean nonlinear) {
+        Square from = attempted.from();
+        Square landing = from;
+        if (!nonlinear && shield.equals(attempted.to())) {
+            var back = new Square(shield.file() + Integer.compare(from.file(), shield.file()),
+                    shield.rank() + Integer.compare(from.rank(), shield.rank()));
+            if (!board.pieces().containsKey(back) && !walls.contains(back)) {
+                landing = back;
+            }
+        }
+        var impact = new MoveRecord.Impact(MoveRecord.Impact.Kind.COLLISION, shield, Optional.of(attempted));
+        if (!landing.equals(from)) {
+            return simulate(board, new Move(from, landing), piece, null, null, walls)
+                    .map(result -> new Transition(result.position(), new MoveRecord(from, result.playedMove().movement(),
+                            piece, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(impact))));
+        }
+        Square king = AttackDetector.kingSquare(board.pieces(), piece.color());
+        if (AttackDetector.isAttacked(board.pieces(), king, piece.color().opponent(), walls)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Transition(stationaryTurn(board), new MoveRecord(from, Optional.empty(), piece,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(impact))));
+    }
+
+    public static Position stationaryTurn(Position board) {
+        return new Position(board.pieces(), board.activeColor().opponent(), board.castlingRights(),
+                Optional.empty(), board.quietHalfTurns() + 1);
     }
 
     // Shared board relocation after geometry and capture-square validation by the action's rule.

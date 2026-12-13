@@ -59,7 +59,7 @@ class MagicLifecycleTest {
         var next = play(state, new Move(square("a7"), square("a8"), Type.KNIGHT));
         assertEquals(pawn, id(next, "a8"));
         assertEquals(2, next.cooldown(pawn));
-        assertEquals(Set.of(shield), next.readyPosition().magic().effects());
+        assertTrue(next.readyPosition().magic().effects().isEmpty());
         assertEquals(3, state.cooldown(pawn));
     }
 
@@ -90,12 +90,12 @@ class MagicLifecycleTest {
         var afterCapture = magic.removeCaptured(caster);
         assertEquals(Set.of(freeze, wall), afterCapture.effects());
         assertTrue(afterCapture.cooldowns().isEmpty());
-        assertEquals(Set.of(freeze, wall), afterCapture.expireFor(Color.WHITE, 2).effects());
-        assertTrue(afterCapture.expireFor(Color.BLACK, 3).effects().isEmpty());
+        assertEquals(Set.of(freeze, wall), afterCapture.expireAt(2).effects());
+        assertTrue(afterCapture.expireAt(3).effects().isEmpty());
     }
 
     @Test
-    void effectsExpireTogetherOnlyWhenTheirOwnersNextTurnBegins() {
+    void effectsExpireAtTheirIndividualTurnBoundaries() {
         var opening = ENGINE.newGame();
         var target = new PieceTarget(id(opening, "d7"));
         var shield = new Effect(Kind.SHIELD, Color.BLACK, target, 0);
@@ -105,11 +105,12 @@ class MagicLifecycleTest {
         var blackTurn = play(state, "a2a3");
 
         assertEquals(2, blackTurn.readyPosition().halfTurn());
-        assertEquals(Set.of(freeze), blackTurn.readyPosition().magic().effects());
+        assertEquals(Set.of(shield, freeze), blackTurn.readyPosition().magic().effects());
         assertEquals(6, blackTurn.mana(Color.BLACK));
         var whiteTurn = play(blackTurn, "a7a6");
-        assertTrue(whiteTurn.readyPosition().magic().effects().isEmpty());
-        assertEquals(7, whiteTurn.mana(Color.WHITE));
+        assertEquals(Set.of(shield), whiteTurn.readyPosition().magic().effects());
+        assertTrue(play(whiteTurn, "a3a4").readyPosition().magic().effects().isEmpty());
+        assertEquals(6, whiteTurn.mana(Color.WHITE));
         assertEquals(Set.of(shield, wall, freeze), state.readyPosition().magic().effects());
     }
 
@@ -117,10 +118,10 @@ class MagicLifecycleTest {
     void duplicateSameKindDoesNotRefreshAndCollectionsAreImmutable() {
         var target = new PieceTarget(id(ENGINE.newGame(), "e2"));
         var shield = new Effect(Kind.SHIELD, Color.WHITE, target, 0);
-        var magic = MagicState.firstTurn(Color.WHITE).addEffect(shield).orElseThrow();
+        var magic = MagicState.opening().addEffect(shield).orElseThrow();
         assertTrue(magic.addEffect(new Effect(Kind.SHIELD, Color.WHITE, target, 1)).isEmpty());
         assertEquals(Set.of(shield), magic.effects());
-        assertEquals(2, shield.expiresAt());
+        assertEquals(4, shield.expiresAt());
         assertEquals(2, magic.addEffect(new Effect(Kind.FREEZE, Color.BLACK, target, 1)).orElseThrow().effects().size());
         assertThrows(UnsupportedOperationException.class, () -> magic.effects().clear());
         assertThrows(UnsupportedOperationException.class, () -> magic.cooldowns().clear());
@@ -156,12 +157,12 @@ class MagicLifecycleTest {
         var initial = ENGINE.newGame();
         var pawn = id(initial, "d2");
         var effect = new Effect(Kind.FREEZE, Color.BLACK, new PieceTarget(pawn), 0);
-        var state = seed(initial, new MagicState(new Mana(9, 2), Map.of(pawn, 4), Set.of(effect)), 1);
+        var state = seed(initial, new MagicState(new Mana(6, 2), Map.of(pawn, 4), Set.of(effect)), 1);
         var played = play(state, "a2a3");
         assertEquals(3, played.cooldown(pawn));
         assertEquals(2, played.magicRepetitions().size());
-        var reset = ENGINE.newGame();
-        assertEquals(new Mana(6, 5), reset.readyPosition().magic().mana());
+        var reset = ENGINE.newGame(com.elementalchess.engine.model.GameMode.MAGIC);
+        assertEquals(new Mana(2, 2), reset.readyPosition().magic().mana());
         assertTrue(reset.readyPosition().magic().effects().isEmpty());
         assertTrue(reset.readyPosition().magic().cooldowns().isEmpty());
         assertTrue(reset.history().isEmpty());
@@ -172,6 +173,6 @@ class MagicLifecycleTest {
 
     static GameState seed(GameState base, MagicState magic, long halfTurn) {
         var ready = base.readyPosition();
-        return ENGINE.newGame(new ReadyPosition(ready.board(), ready.pieceIds(), ready.enPassantPawn(), magic, halfTurn));
+        return ENGINE.newGame(new ReadyPosition(ready.board(), ready.pieceIds(), ready.enPassantPawn(), magic, halfTurn), com.elementalchess.engine.model.GameMode.MAGIC);
     }
 }

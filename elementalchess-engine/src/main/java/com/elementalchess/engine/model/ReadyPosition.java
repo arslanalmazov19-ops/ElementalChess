@@ -42,6 +42,10 @@ public record ReadyPosition(Position board, Map<Square, PieceId> pieceIds, Optio
     }
 
     public static ReadyPosition start(Position board) {
+        return start(board, GameMode.MAGIC);
+    }
+
+    public static ReadyPosition start(Position board, GameMode mode) {
         var ids = new HashMap<Square, PieceId>();
         for (Square square : board.pieces().keySet()) {
             ids.put(square, PieceId.startingAt(square));
@@ -49,7 +53,8 @@ public record ReadyPosition(Position board, Map<Square, PieceId> pieceIds, Optio
         var pawn = board.enPassant().map(Position.EnPassantRight::landing)
                 .filter(square -> board.pieceAt(square).filter(piece -> piece.type() == Type.PAWN).isPresent())
                 .map(ids::get);
-        return new ReadyPosition(board, ids, pawn, MagicState.firstTurn(board.activeColor()), 0);
+        var magic = mode == GameMode.MAGIC ? MagicState.opening() : MagicState.CLASSIC;
+        return new ReadyPosition(board, ids, pawn, magic, 0);
     }
 
     public Optional<PieceId> pieceIdAt(Square square) {

@@ -96,7 +96,7 @@ public final class MagicEngineBenchmark {
     private static GameState effectHeavy(GameState state) {
         var ready = state.readyPosition();
         // Multiple effects from the same owner are deliberately staged for a dense synthetic workload.
-        var magic = new MagicState(new Mana(9, 7), Map.of(id(state, "f3"), 3, id(state, "a6"), 2), Set.of(
+        var magic = new MagicState(new Mana(6, 5), Map.of(id(state, "f3"), 3, id(state, "a6"), 2), Set.of(
                 new Effect(Effect.Kind.STONE_WALL, BLACK, new Effect.CellTarget(square("c4")), 0),
                 new Effect(Effect.Kind.FREEZE, BLACK, new Effect.PieceTarget(id(state, "e5")), 0),
                 new Effect(Effect.Kind.SHIELD, BLACK, new Effect.PieceTarget(id(state, "b6")), 0)));

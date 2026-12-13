@@ -20,12 +20,28 @@
     -fx-font-size: 14px;
 }
 
-.future-panel {
-    -fx-text-fill: #9DAAB9;
-    -fx-font-size: 12px;
-    -fx-border-color: rgba(100, 181, 239, 0.24);
-    -fx-border-width: 0 0 0 1px;
-    -fx-padding: 1px 0 1px 8px;
+.mana-meter {
+    -fx-background-color: #23262D;
+    -fx-border-color: #384656;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 5px 7px;
+    -fx-spacing: 4px;
+}
+
+.mana-meter .label {
+    -fx-text-fill: #B7C2CE;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 11px;
+}
+
+.mana-meter:active {
+    -fx-border-color: #64B5EF;
+}
+
+.mana-meter:active .label {
+    -fx-text-fill: #F0F3F7;
+    -fx-font-weight: bold;
 }
 
 .board-panel {
@@ -39,7 +55,59 @@
     -fx-background-color: #23262D;
     -fx-background-radius: 8px;
     -fx-padding: 12px;
-    -fx-spacing: 10px;
+    -fx-spacing: 8px;
+    -fx-pref-width: 184px;
+    -fx-min-width: 176px;
+    -fx-max-width: 196px;
+}
+
+.game-panel:magical {
+    -fx-pref-width: 224px;
+    -fx-min-width: 200px;
+    -fx-max-width: 224px;
+}
+
+.game-panel .check-box {
+    -fx-font-size: 11px;
+    -fx-text-fill: #B7C2CE;
+}
+
+.game-panel .check-box .box {
+    -fx-background-color: #384656;
+    -fx-background-radius: 2px;
+}
+
+.game-panel .check-box:selected .mark {
+    -fx-background-color: #90C9F2;
+}
+
+.ability-panel {
+    -fx-background-color: #1C1F25;
+    -fx-background-radius: 5px;
+    -fx-border-color: rgba(100, 181, 239, 0.20);
+    -fx-border-radius: 5px;
+    -fx-padding: 7px;
+}
+
+.ability-piece, .ability-description, .ability-status, .ability-resources {
+    -fx-font-size: 11px;
+}
+
+.ability-piece, .ability-description {
+    -fx-text-fill: #B7C2CE;
+}
+
+.ability-name {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.ability-resources, .ability-status {
+    -fx-text-fill: #DBE7F3;
+}
+
+.ability-resources {
+    -fx-font-family: "Monospaced";
 }
 
 .game-status {
@@ -90,9 +158,44 @@
     -fx-background-color: #2C4050;
 }
 
+.move-list .scroll-bar {
+    -fx-background-color: #1C1F25;
+}
+
+.move-list .scroll-bar:vertical {
+    -fx-pref-width: 11px;
+}
+
+.move-list .scroll-bar .track, .move-list .scroll-bar .increment-button,
+.move-list .scroll-bar .decrement-button, .move-list .corner {
+    -fx-background-color: #1C1F25;
+}
+
+.move-list .scroll-bar .thumb {
+    -fx-background-color: #46596C;
+    -fx-background-radius: 3px;
+}
+
+.move-list .scroll-bar .increment-arrow, .move-list .scroll-bar .decrement-arrow {
+    -fx-background-color: #A4B6C8;
+}
+
 .history-empty {
     -fx-text-fill: #9DAAB9;
     -fx-font-size: 12px;
+}
+
+.draw-offer-card {
+    -fx-background-color: #273443;
+    -fx-border-color: rgba(100, 181, 239, 0.42);
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+    -fx-padding: 6px;
+}
+
+.draw-offer-text {
+    -fx-text-fill: #E0ECF6;
+    -fx-font-size: 11px;
 }
 
 .game-panel .button, .game-dialog .button {
@@ -102,6 +205,11 @@
     -fx-border-radius: 5px;
     -fx-text-fill: #F0F3F7;
     -fx-padding: 6px 12px;
+}
+
+.game-panel .button {
+    -fx-padding: 5px 7px;
+    -fx-font-size: 11px;
 }
 
 .game-panel .button:hover, .game-dialog .button:hover {
