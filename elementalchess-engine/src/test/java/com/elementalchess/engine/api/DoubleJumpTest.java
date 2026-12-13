@@ -49,8 +49,8 @@ class DoubleJumpTest {
         assertEquals(BLACK, after.position().activeColor());
         assertEquals(before.readyPosition().halfTurn() + 1, after.readyPosition().halfTurn());
         assertEquals(before.mana(WHITE) - 4, after.mana(WHITE));
-        assertEquals(before.mana(BLACK) + 1, after.mana(BLACK));
-        assertEquals(3, after.cooldown(knight));
+        assertEquals(before.mana(BLACK), after.mana(BLACK));
+        assertEquals(4, after.cooldown(knight));
         assertEquals(12, after.position().quietHalfTurns());
         assertEquals(knight, id(after, "e4"));
         assertTrue(after.position().pieceAt(square("b1")).isEmpty());
@@ -137,12 +137,17 @@ class DoubleJumpTest {
     }
 
     @Test
-    void cannotCaptureAShieldedPieceOnSecondLanding() {
+    void shieldedSecondLandingReturnsKnightToOriginAndStunsIt() {
         var start = magicGame(CAPTURE);
         var shield = new Effect(Effect.Kind.SHIELD, BLACK, new Effect.PieceTarget(id(start, "e4")), 0);
         var state = ENGINE.newGame(withMagic(start,
                 new MagicState(new Mana(6, 5), Map.of(), Set.of(shield)), 1), GameMode.MAGIC);
-        rejectCast(state, jump(state, "b1", "c3", "e4"), ILLEGAL_MOVE);
+        var after = cast(state, jump(state, "b1", "c3", "e4"));
+        assertEquals(id(state, "b1"), id(after, "b1"));
+        assertEquals(id(state, "e4"), id(after, "e4"));
+        assertTrue(after.readyPosition().magic().affects(Effect.Kind.STUN, id(state, "b1")));
+        assertEquals(2, after.mana(WHITE));
+        assertEquals(4, after.cooldown(id(state, "b1")));
     }
 
     @Test

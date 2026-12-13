@@ -20,6 +20,7 @@ public record AbilityStatus(Ability ability, int remainingCooldown, List<Reason>
         INSUFFICIENT_MANA,
         COOLDOWN,
         FROZEN,
+        STUNNED,
         NO_LEGAL_TARGETS
     }
 }

@@ -30,18 +30,18 @@ class TurnBoundaryTest {
         var staged = before.magic().reserveCast(Color.WHITE, caster, Ability.DOUBLE_JUMP).orElseThrow();
         var board = new Position(before.board().pieces(), Color.BLACK, before.board().castlingRights(), Optional.empty(), 1);
         var next = TurnTransition.finishTurn(before, board, before.pieceIds(), staged).orElseThrow();
-        assertEquals(new Mana(2, 6), next.magic().mana());
-        assertEquals(3, next.magic().cooldown(caster));
+        assertEquals(new Mana(2, 5), next.magic().mana());
+        assertEquals(4, next.magic().cooldown(caster));
         assertEquals(1, next.magic().cooldown(oldId));
         assertEquals(0, before.magic().cooldown(caster));
 
         var afterBlack = TurnTransition.tryMove(next, new Move(new Square(4, 6), new Square(4, 4)))
                 .orElseThrow().position();
-        assertEquals(3, afterBlack.magic().cooldown(caster));
-        assertEquals(new Mana(3, 6), afterBlack.magic().mana());
+        assertEquals(4, afterBlack.magic().cooldown(caster));
+        assertEquals(new Mana(3, 5), afterBlack.magic().mana());
         var afterWhite = TurnTransition.tryMove(afterBlack, new Move(new Square(6, 0), new Square(5, 2)))
                 .orElseThrow().position();
-        assertEquals(2, afterWhite.magic().cooldown(caster));
+        assertEquals(3, afterWhite.magic().cooldown(caster));
         assertEquals(caster, afterWhite.pieceIdAt(new Square(5, 2)).orElseThrow());
     }
 }

@@ -1,41 +1,42 @@
 @startuml
+title ElementalChess v3.2 — Module dependencies
 skinparam componentStyle rectangle
+
 package "elementalchess-app (Maven module)" {
-  [JavaFX views / controllers] as UI
-  [Game session and settings] as Session
-  UI --> Session
+  [FXML, CSS and Canvas views] as UI
+  [GameController and GameSession] as Session
+  [Presentation projections and VFX] as Presentation
+  UI --> Session : UI commands
+  Session --> UI : committed snapshot and status
+  UI --> Presentation : draw board, resources and material
 }
+
 package "elementalchess-engine (Maven module)" {
-  [Engine facade] as API
-  [Immutable domain model] as Model
-  [Rule validation and transition] as Rules
-  [Legal action generation] as Legal
-  [Repetition and outcome] as Outcome
+  [GameEngine facade] as API
+  [Position, effects and immutable snapshots] as Model
+  [TurnTransition, OrdinaryMoves, AbilityRules and AttackDetector] as Rules
+  [Repetition keys, DrawOffers and outcome evaluation] as Results
+  API --> Rules : simulate and enumerate
+  API --> Results : count, negotiate and evaluate
   API --> Model
-  API --> Rules
-  API --> Legal
-  API --> Outcome
   Rules --> Model
-  Legal --> Rules
-  Outcome --> Legal
-  Outcome --> Rules
+  Results --> Model
+  Results --> Rules : effective en passant and legal actions
 }
+
 [JavaFX 21] as FX
-[JUnit engine tests\n(test scope only)] as Tests
+[java.base] as JDK
+[JUnit 5 verification] as Tests
 UI --> FX
+Presentation --> FX
 Session --> API
-Tests --> API
-Tests --> Rules
+Presentation ..> Model : read-only projection
+Model --> JDK
+Rules --> JDK
+Tests --> API : engine suites
+Tests --> Session : application suites
 note bottom of API
-Java 21 only at runtime.
-No dependency on JavaFX or app.
+Runtime engine dependency is java.base.
+The engine works without JavaFX or a display.
 end note
-package "Deferred (not MVP)" {
-  [AI adapter] as AI
-  [Local persistence] as Save
-  [Audio / animation] as AV
-}
-AI ..> API : future
-Save ..> Model : future
-AV ..> Session : future
 @enduml

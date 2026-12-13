@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 public record Mana(int white, int black) {
-    public static final int INITIAL = 5;
-    public static final int MAXIMUM = 10;
+    public static final int INITIAL = 2;
+    public static final int MAXIMUM = 6;
     public static final int REGENERATION = 1;
 
     public Mana {

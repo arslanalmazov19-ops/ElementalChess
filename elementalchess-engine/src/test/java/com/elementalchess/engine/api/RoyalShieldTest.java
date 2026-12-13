@@ -5,6 +5,7 @@ import com.elementalchess.engine.model.Effect;
 import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.MagicState;
 import com.elementalchess.engine.model.Mana;
+import com.elementalchess.engine.model.Move;
 import com.elementalchess.engine.model.Piece.Type;
 import com.elementalchess.engine.model.PieceId;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RoyalShieldTest {
     private static final String TARGETS = "R7/7k/8/2Pp4/8/8/P7/K7 w - d6 11 1";
+
+    @Test
+    void pawnCollidingAtPromotionRankStaysAPawnWithoutChoosingPromotion() {
+        var start = magicGame("1r5k/P7/8/8/8/8/8/7K w - - 0 1");
+        var pawn = id(start, "a7");
+        var rook = id(start, "b8");
+        var shield = new Effect(SHIELD, BLACK, new Effect.PieceTarget(rook), 0);
+        var state = ENGINE.newGame(withMagic(start, new MagicState(new Mana(6, 5), Map.of(), Set.of(shield)), 1),
+                GameMode.MAGIC);
+        var attempted = move("a7b8");
+        assertEquals(List.of(attempted), ENGINE.legalActions(state).stream().map(GameEngine.MoveOption::move)
+                .filter(move -> move.from().equals(attempted.from()) && move.to().equals(attempted.to())).toList());
+        reject(state, new Move(square("a7"), square("b8"), Type.QUEEN));
+        var after = play(state, attempted);
+        assertEquals(Type.PAWN, after.position().pieceAt(square("a7")).orElseThrow().type());
+        assertEquals(rook, id(after, "b8"));
+        assertTrue(after.readyPosition().magic().affects(Effect.Kind.STUN, pawn));
+        assertTrue(after.history().getLast().movement().isEmpty());
+    }
 
     @Test
     void whiteKingShieldsAcrossTheBoardThroughPiecesAndWallsAndPaysOnce() {
@@ -65,10 +85,16 @@ class RoyalShieldTest {
         assertEquals(Optional.of(king), record.pieceId());
         assertTrue(record.movement().isEmpty());
 
-        var expired = play(after, "h7h6");
+        var firstReply = play(after, "h7h6");
+        assertTrue(firstReply.readyPosition().magic().effects().contains(shield));
+        assertEquals(4, firstReply.cooldown(king));
+        var secondReply = play(firstReply, "a2a3");
+        assertTrue(secondReply.readyPosition().magic().effects().contains(shield));
+        var expired = play(secondReply, "h6h5");
         assertEquals(shield.expiresAt(), expired.readyPosition().halfTurn());
         assertTrue(expired.readyPosition().magic().effects().isEmpty());
-        assertEquals(4, expired.cooldown(king));
+        assertEquals(List.of(square("a8")), expired.history().getLast().expiredShields());
+        assertEquals(3, expired.cooldown(king));
     }
 
     @Test
@@ -129,25 +155,52 @@ class RoyalShieldTest {
     }
 
     @Test
-    void shieldPreventsOrdinaryCaptureUntilExpiry() {
+    void shieldReboundsOrdinaryCaptureAndStunsThroughTheAttackersNextTurn() {
         var start = magicGame("4r2k/8/8/8/4R3/8/8/K7 w - - 0 1");
         play(start, "a1b1", "e8e4");
         var protectedRook = cast(start, castOn(start, ROYAL_SHIELD, "a1", "e4"));
-        reject(protectedRook, move("e8e4"));
         assertEquals(id(start, "e4"), id(protectedRook, "e4"));
-        play(protectedRook, "h8h7", "a1b1", "e8e4");
+        var bounced = play(protectedRook, "e8e4");
+        assertFalse(bounced.readyPosition().magic().affects(SHIELD, id(start, "e4")));
+        assertEquals(id(start, "e8"), id(bounced, "e5"));
+        assertEquals(id(start, "e4"), id(bounced, "e4"));
+        var impact = bounced.history().getLast();
+        assertEquals(move("e8e4"), impact.action());
+        assertEquals(Optional.of(move("e8e5")), impact.movement());
+        assertTrue(impact.capture().isEmpty());
+        var stunnedTurn = play(bounced, "a1b1");
+        reject(stunnedTurn, move("e5e4"));
+        var after = play(stunnedTurn, "h8h7", "b1a1", "e5e4");
+        assertEquals(Optional.of(id(start, "e4")), after.history().getLast().capture().orElseThrow().pieceId());
     }
 
     @Test
-    void shieldBlocksEnPassantAndSuppressesItsEffectiveRepetitionRight() {
+    void aSecondAttackerCanCaptureImmediatelyAfterTheFirstAbsorbedHit() {
+        var start = magicGame("4r2k/8/8/8/4R2q/8/8/K7 w - - 0 1");
+        var protectedRook = cast(start, castOn(start, ROYAL_SHIELD, "a1", "e4"));
+        var first = play(protectedRook, "e8e4");
+        assertTrue(first.readyPosition().magic().affects(Effect.Kind.STUN, id(start, "e8")));
+        var second = play(first, "a1b1", "h4e4");
+        assertEquals(Optional.of(id(start, "e4")), second.history().getLast().capture().orElseThrow().pieceId());
+        assertTrue(second.history().getLast().impact().isEmpty());
+        assertFalse(second.readyPosition().magic().affects(Effect.Kind.STUN, id(start, "h4")));
+    }
+
+    @Test
+    void shieldedEnPassantConsumesTheRightAndStunsWithoutMovingThePawn() {
         var start = magicGame("7k/8/8/8/3pP3/8/8/7K b - e3 0 1");
         play(start, "d4e3");
         var effect = new Effect(SHIELD, WHITE, new Effect.PieceTarget(id(start, "e4")), 0);
         var state = ENGINE.newGame(withMagic(start, new MagicState(new Mana(5, 6), Map.of(), Set.of(effect)), 1),
                 GameMode.MAGIC);
         assertTrue(state.position().enPassant().isPresent());
-        assertTrue(MagicRepetitionKey.of(state.readyPosition()).board().enPassant().isEmpty());
-        reject(state, move("d4e3"));
+        assertTrue(MagicRepetitionKey.of(state.readyPosition()).board().enPassant().isPresent());
+        var stopped = play(state, "d4e3");
+        assertEquals(id(state, "d4"), id(stopped, "d4"));
+        assertEquals(id(state, "e4"), id(stopped, "e4"));
+        assertTrue(stopped.readyPosition().magic().affects(Effect.Kind.STUN, id(state, "d4")));
+        assertFalse(stopped.readyPosition().magic().affects(SHIELD, id(state, "e4")));
+        assertTrue(stopped.position().enPassant().isEmpty());
     }
 
     @Test
@@ -157,6 +210,39 @@ class RoyalShieldTest {
                 Optional.empty());
         cast(play(start, "h1h2"), jump);
         var protectedPawn = cast(start, castOn(start, ROYAL_SHIELD, "h1", "e5"));
-        rejectCast(protectedPawn, jump, ILLEGAL_MOVE);
+        var stopped = cast(protectedPawn, jump);
+        assertEquals(id(start, "b8"), id(stopped, "b8"));
+        assertEquals(id(start, "e5"), id(stopped, "e5"));
+        assertTrue(stopped.readyPosition().magic().affects(Effect.Kind.STUN, jump.caster()));
+        assertFalse(stopped.readyPosition().magic().affects(SHIELD, id(start, "e5")));
+        assertEquals(4, stopped.cooldown(jump.caster()));
+        assertEquals(protectedPawn.mana(BLACK) - 4, stopped.mana(BLACK));
+    }
+
+    @Test
+    void onlyTheMagicalStationaryCollisionConsumesTheAttackersOwnShield() {
+        var start = magicGame("7k/8/8/8/4p3/8/5N2/K7 w - - 0 1");
+        var knight = id(start, "f2");
+        var shield = new Effect(SHIELD, WHITE, new Effect.PieceTarget(knight), 0);
+        var targetShield = new Effect(SHIELD, BLACK, new Effect.PieceTarget(id(start, "e4")), 0);
+        var before = ENGINE.newGame(withMagic(start, new MagicState(new Mana(6, 5), Map.of(),
+                Set.of(shield, targetShield)), 1), GameMode.MAGIC);
+        var collision = play(before, "f2e4");
+        assertTrue(collision.readyPosition().magic().affects(SHIELD, knight));
+        assertTrue(collision.history().getLast().movement().isEmpty());
+
+        var separate = magicGame("7k/8/8/8/4p3/8/8/KN6 w - - 0 1");
+        knight = id(separate, "b1");
+        shield = new Effect(SHIELD, WHITE, new Effect.PieceTarget(knight), 0);
+        targetShield = new Effect(SHIELD, BLACK, new Effect.PieceTarget(id(separate, "e4")), 0);
+        var ready = ENGINE.newGame(withMagic(separate, new MagicState(new Mana(6, 5), Map.of(),
+                Set.of(shield, targetShield)), 1), GameMode.MAGIC);
+        var jump = new AbilityAction(knight, DOUBLE_JUMP, square("e4"), Optional.of(square("c3")), Optional.empty());
+        var repelled = cast(ready, jump);
+        assertTrue(repelled.history().getLast().movement().isEmpty());
+        assertFalse(repelled.readyPosition().magic().affects(SHIELD, knight));
+        assertFalse(repelled.readyPosition().magic().affects(SHIELD, id(ready, "e4")));
+        assertNotEquals(MagicRepetitionKey.of(repelled.readyPosition()), MagicRepetitionKey.of(
+                withMagic(repelled, repelled.readyPosition().magic().addEffect(shield).orElseThrow(), 2)));
     }
 }

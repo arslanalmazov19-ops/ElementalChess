@@ -76,10 +76,10 @@ class MagicModeTest {
                     .contains(AbilityStatus.Reason.NOT_IMPLEMENTED));
         }
         rejectCast(classic, new AbilityAction(id(classic, "e2"), FIRE_DASH, square("e4")), ABILITY_UNAVAILABLE);
-        rejectCast(classic, new AbilityAction(id(classic, "a1"), STONE_WALL, square("a2")), ABILITY_UNAVAILABLE);
+        rejectCast(classic, new AbilityAction(id(classic, "a1"), PIERCING_STRIKE, square("a2")), ABILITY_UNAVAILABLE);
         rejectCast(classic, new AbilityAction(id(classic, "d1"), TELEPORTATION, square("d3")), ABILITY_UNAVAILABLE);
 
-        var magic = ENGINE.newGame(GameMode.MAGIC);
+        var magic = ENGINE.newGame(withMagic(classic, new MagicState(new Mana(6, 5), Map.of(), Set.of()), 0), GameMode.MAGIC);
         assertEquals(GameMode.MAGIC, magic.mode());
         rejectCast(classic, castOn(classic, ICE_FREEZE, "c1", "e4"), ABILITY_UNAVAILABLE);
         rejectCast(classic, castOn(classic, ROYAL_SHIELD, "e1", "d1"), ABILITY_UNAVAILABLE);
@@ -89,8 +89,8 @@ class MagicModeTest {
         rejectCast(magic, castOn(magic, ROYAL_SHIELD, "e1", "e4"), ILLEGAL_MOVE);
         assertTrue(ENGINE.inspectAbility(magic, id(magic, "e1")).orElseThrow().available());
         assertTrue(ENGINE.allLegalActions(magic).contains(castOn(magic, ROYAL_SHIELD, "e1", "d1")));
-        assertEquals(List.of(AbilityStatus.Reason.NO_LEGAL_TARGETS),
-                ENGINE.inspectAbility(magic, id(magic, "a1")).orElseThrow().reasons());
+        assertEquals(List.of(castOn(magic, PIERCING_STRIKE, "a1", "a7")),
+                ENGINE.legalAbilityActions(magic, id(magic, "a1")));
         assertTrue(ENGINE.inspectAbility(magic, id(magic, "d1")).orElseThrow().available());
         var blackPawn = id(magic, "e7");
         assertEquals(List.of(AbilityStatus.Reason.WRONG_TURN), ENGINE.inspectAbility(magic, blackPawn).orElseThrow().reasons());
@@ -99,23 +99,23 @@ class MagicModeTest {
     }
 
     @Test
-    void magicModeOnlyDrawsAfterFiveEquivalentReadyStates() {
+    void magicModeAutomaticallyDrawsOnThirdEquivalentReadyState() {
         var classic = ENGINE.newGame();
         var magic = ENGINE.newGame(GameMode.MAGIC);
         assertEquals(1, magic.magicRepetitionCount());
         String[] cycle = {"g1f3", "g8f6", "f3g1", "f6g8"};
         for (int i = 0; i < 4; i++) {
             classic = play(classic, cycle);
-            magic = play(magic, cycle);
         }
         assertEquals(Outcome.REPETITION, classic.outcome());
-        assertEquals(Outcome.ONGOING, magic.outcome());
-        assertEquals(2, magic.magicRepetitionCount());
-        for (int i = 0; i < 12 && magic.outcome() == Outcome.ONGOING; i++) {
+        for (int i = 0; i < 17; i++) {
+            assertEquals(Outcome.ONGOING, magic.outcome());
+            assertTrue(magic.magicRepetitionCount() < 3);
             magic = play(magic, cycle[i % cycle.length]);
         }
-        assertEquals(Outcome.REPETITION, magic.outcome());
-        assertEquals(5, magic.magicRepetitionCount());
+        assertEquals(Outcome.THREEFOLD_REPETITION, magic.outcome());
+        assertEquals(3, magic.magicRepetitionCount());
+        assertEquals(MoveResult.Status.GAME_OVER, ENGINE.submit(magic, move("f6g8")).status());
     }
 
     @Test

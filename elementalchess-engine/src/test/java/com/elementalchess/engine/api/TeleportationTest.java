@@ -66,7 +66,7 @@ class TeleportationTest {
     }
 
     @Test
-    void teleportClearsEnPassantAndCommitsExactlyOneTurnWithShieldAndIdentityPreserved() {
+    void teleportClearsEnPassantAndShieldAndCommitsOneTurnWithIdentityPreserved() {
         var start = magicGame("8/7k/8/2Pp4/3Q4/8/8/K7 w - d6 11 1");
         var queen = id(start, "d4");
         var shield = new Effect(Effect.Kind.SHIELD, WHITE, new Effect.PieceTarget(queen), 1);
@@ -78,7 +78,7 @@ class TeleportationTest {
 
         assertEquals(queen, id(after, "f5"));
         assertTrue(after.position().pieceAt(square("d4")).isEmpty());
-        assertEquals(Set.of(shield), after.readyPosition().magic().effects());
+        assertTrue(after.readyPosition().magic().effects().isEmpty());
         assertEquals(before.mana(WHITE) - 5, after.mana(WHITE));
         assertEquals(before.mana(BLACK) + 1, after.mana(BLACK));
         assertEquals(5, after.cooldown(queen));
@@ -112,7 +112,7 @@ class TeleportationTest {
     @Test
     void canCrossAWallBuiltOnThePreviousTurn() {
         var start = magicGame("k7/8/8/8/3q4/4R3/8/7K w - - 0 1");
-        var state = cast(start, wall(start, "e3", "e4"));
+        var state = withLegacyWallAfterTurn(start, "e4");
         assertFalse(destinations(state, "d4").contains("f4"));
         var after = cast(state, teleport(state, "d4", "f4"));
         assertTrue(after.readyPosition().magic().walls().isEmpty());

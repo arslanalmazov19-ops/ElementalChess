@@ -1,106 +1,145 @@
 @startuml
+title ElementalChess v3.2 — Rules and presentation
 hide empty members
 skinparam classAttributeIconSize 0
-package "engine (pure Java)" {
+
+package "elementalchess-engine" {
   class GameEngine {
-    +newGame(): GameState
-    +legalActions(state): List<Action>
-    +submit(state, action): ActionResult
-    +inspectPiece(state, square)
+    +newGame(mode): GameState
+    +legalActions(state): List<MoveOption>
+    +legalAbilityActions(state): List<AbilityAction>
+    +allLegalActions(state): List<Action>
+    +inspectAbility(state, id): Optional<AbilityStatus>
+    +abilitySelectionPrefix(state, action): Optional<Square>
+    +submit(state, action): MoveResult
+    +offerDraw(state, sender): GameState
+    +answerDraw(state, recipient, accept): GameState
+    +claimDraw(state, intendedMove): GameState
     +resign(state): GameState
   }
   class GameState {
-    position: Position
-    history: List<ActionRecord>
-    repetitionCounts: Map
+    ready: ReadyPosition
+    history: List<MoveRecord>
+    repetitions: Map
+    magicRepetitions: Map
+    checkedKing: Optional<Square>
     outcome: Outcome
+    mode: GameMode
+  }
+  class ReadyPosition {
+    board: Position
+    pieceIds: Map<Square, PieceId>
+    enPassantPawn: Optional<PieceId>
+    halfTurn: long
   }
   class Position {
+    pieces: Map<Square, Piece>
     activeColor: Color
-    mana: Map
+    rights: Set<CastlingRight>
+    enPassant: Optional<EnPassantRight>
     quietHalfTurns: int
   }
-  class Piece {
-    id: PieceId
-    type: PieceType
-    color: Color
-    cooldown: int
-    movementEligibility
+  class MagicState {
+    mana: Mana
+    cooldowns: Map<PieceId, Integer>
+    effects: Set<Effect>
   }
   class Effect {
-    kind: EffectKind
+    kind: Kind
     owner: Color
-    target: PieceId or Square
-    expiry: next owner turn
+    target: PieceTarget or CellTarget
+    createdAt: long
+    +expiresAt(): long
+    +remainingOpponentTurns(halfTurn, activeColor): int
   }
-  class CastlingRights
-  class EnPassantRight
-  class ActionRecord
+  class DrawOffers {
+    whiteRemaining: int
+    blackRemaining: int
+    pending: Optional<Color>
+    events: List<Event>
+  }
+  class MoveRecord {
+    origin: Square
+    movement: Optional<Move>
+    capture: Optional<Capture>
+    abilityAction: Optional<AbilityAction>
+    impact: Optional<Impact>
+    expiredShields: List<Square>
+  }
+  interface Action
+  class Move
+  class AbilityAction {
+    caster: PieceId
+    ability: Ability
+    target: Square
+    intermediate: Optional<Square>
+    promotion: Optional<Type>
+    followUp: Optional<Square>
+  }
+  class TurnTransition {
+    +tryAction(ready, action, magicEnabled): Optional<Result>
+    +legalMoves(ready, magicEnabled): Stream<Result>
+    +legalAbilities(ready): Stream<Result>
+  }
+  class OrdinaryMoves
+  class AbilityRules
+  class AttackDetector
+  class RepetitionKey
+  class MagicRepetitionKey
   enum Outcome {
     ONGOING
     CHECKMATE
     STALEMATE
     BARE_KINGS
     REPETITION
+    THREEFOLD_REPETITION
+    CLAIMED_REPETITION
+    MUTUAL_AGREEMENT
     QUIET_LIMIT
     RESIGNATION
   }
-  interface Action
-  class OrdinaryMove
-  class AbilityAction
-  class ActionResult
-  class TransitionResult
-  class TurnTransition {
-    +tryAction(position, action): TransitionResult
-  }
-  class LegalActionGenerator
-  class AttackDetector
-  class OrdinaryMoves
-  class AbilityRules
-  class RepetitionKeyFactory
-  class OutcomeEvaluator
-  Action <|.. OrdinaryMove
+  Action <|.. Move
   Action <|.. AbilityAction
-  GameState *-- Position
-  GameState *-- "0..*" ActionRecord
-  GameState --> Outcome
-  Position *-- "2..32" Piece
-  Position *-- "0..*" Effect
-  Position *-- CastlingRights
-  Position *-- "0..1" EnPassantRight
   GameEngine ..> GameState
-  GameEngine ..> ActionResult
   GameEngine ..> TurnTransition
-  GameEngine ..> LegalActionGenerator
-  GameEngine ..> RepetitionKeyFactory
-  GameEngine ..> OutcomeEvaluator
-  TurnTransition ..> TransitionResult
+  GameEngine ..> RepetitionKey
+  GameEngine ..> MagicRepetitionKey
+  GameState *-- ReadyPosition
+  GameState *-- DrawOffers
+  GameState *-- "0..*" MoveRecord
+  GameState --> Outcome
+  ReadyPosition *-- Position
+  ReadyPosition *-- MagicState
+  MagicState *-- "0..*" Effect
+  MoveRecord ..> Action : request
   TurnTransition ..> OrdinaryMoves
   TurnTransition ..> AbilityRules
   TurnTransition ..> AttackDetector
-  LegalActionGenerator ..> OrdinaryMoves
-  LegalActionGenerator ..> AbilityRules
-  LegalActionGenerator ..> TurnTransition
-  RepetitionKeyFactory ..> TurnTransition : effective EP
-  OutcomeEvaluator ..> LegalActionGenerator
-  OutcomeEvaluator ..> AttackDetector
+  MagicRepetitionKey ..> RepetitionKey
+  MagicRepetitionKey ..> TurnTransition : effective en passant
 }
-package "app (JavaFX)" {
+
+package "elementalchess-app" {
+  class GameSession
   class GameController
   class BoardView
-  class GameSession
-  class SessionSettings
-  class PendingSelection
+  class BoardMagic
+  class MaterialDisplay
+  class MaterialSummary
+  class ManaMeter
   GameController --> GameSession
   GameController --> BoardView
+  GameController --> MaterialDisplay
+  GameController --> ManaMeter
   GameSession --> GameEngine
   GameSession --> GameState : current snapshot
-  GameSession *-- SessionSettings
-  GameSession *-- "0..1" PendingSelection
-  BoardView ..> GameState : read only
+  BoardView ..> BoardMagic
+  BoardView ..> GameState : projection and animation
+  MaterialDisplay ..> MaterialSummary
+  MaterialSummary ..> GameState : board and captures
 }
 note bottom of TurnTransition
-Pure simulation; no history, repetition
-or outcome evaluation.
+Candidate simulation cannot commit history,
+repetition or draw negotiation.
 end note
 @enduml

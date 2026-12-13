@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.elementalchess.app.view.BoardView?>
+<?import com.elementalchess.app.view.ManaMeter?>
+<?import com.elementalchess.app.view.MaterialDisplay?>
+<?import javafx.scene.canvas.Canvas?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
@@ -13,29 +18,64 @@
     <HBox alignment="CENTER_LEFT" spacing="16">
         <VBox styleClass="header" HBox.hgrow="ALWAYS">
             <Label text="ElementalChess" styleClass="title"/>
-            <Label text="Локальная партия · классические правила" styleClass="subtitle"/>
+            <Label fx:id="modeSubtitle" styleClass="subtitle"/>
         </VBox>
-        <HBox alignment="CENTER_RIGHT" spacing="12">
-            <Label text="Mana" accessibleText="Mana — будущая панель" styleClass="future-panel"/>
-            <Label text="Abilities" accessibleText="Abilities — будущая панель" styleClass="future-panel"/>
+        <HBox fx:id="manaPanel" alignment="CENTER_RIGHT" spacing="8" fillHeight="false" visible="false" managed="false">
+            <ManaMeter fx:id="whiteMana"/>
+            <ManaMeter fx:id="blackMana"/>
         </HBox>
     </HBox>
     <HBox spacing="16" VBox.vgrow="ALWAYS">
         <BoardView fx:id="board" styleClass="board-panel" HBox.hgrow="ALWAYS"/>
-        <VBox styleClass="game-panel" prefWidth="170" minWidth="150" maxWidth="180">
+        <VBox fx:id="gamePanel" styleClass="game-panel">
             <VBox fx:id="statusPanel" spacing="3" minHeight="-Infinity" styleClass="game-status-panel">
                 <Label fx:id="status" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
                        styleClass="game-status"/>
                 <Label fx:id="score" managed="false" visible="false" styleClass="game-score"/>
             </VBox>
-            <Button text="Новая партия" onAction="#restart" maxWidth="Infinity"/>
+            <MaterialDisplay fx:id="materialDisplay"/>
+            <HBox spacing="5">
+                <Button fx:id="newGame" text="Новая партия" onAction="#restart" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="resignGame" text="Сдаться" onAction="#resign"/>
+            </HBox>
+            <CheckBox fx:id="highlights" text="Подсветка ходов" selected="true" onAction="#changeHighlights"/>
+            <Button fx:id="claimDraw" text="Заявить ничью" onAction="#claimDraw" maxWidth="Infinity"/>
+            <StackPane fx:id="drawOfferControl" pickOnBounds="true">
+                <Button fx:id="offerDraw" text="Предложить ничью" onAction="#offerDraw" maxWidth="Infinity"/>
+            </StackPane>
+            <VBox fx:id="abilityPanel" visible="false" managed="false" styleClass="ability-panel">
+                <Label fx:id="abilityHint" styleClass="ability-status" minHeight="-Infinity" wrapText="true"/>
+                <VBox fx:id="abilityDetails" spacing="4" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="7">
+                        <Canvas fx:id="abilityGlyph" width="24" height="24" mouseTransparent="true"/>
+                        <VBox HBox.hgrow="ALWAYS">
+                            <Label fx:id="abilityPiece" styleClass="ability-piece"/>
+                            <Label fx:id="abilityName" styleClass="ability-name"/>
+                        </VBox>
+                    </HBox>
+                    <Label fx:id="abilityDescription" styleClass="ability-description" minHeight="-Infinity" wrapText="true"/>
+                    <Label fx:id="abilityResources" styleClass="ability-resources" minHeight="-Infinity" wrapText="true"/>
+                    <Label fx:id="abilityStatus" styleClass="ability-status" minHeight="-Infinity" wrapText="true"/>
+                    <Button fx:id="stayAbility" text="Применить без хода" onAction="#castWithoutMoving"
+                            visible="false" managed="false" maxWidth="Infinity"/>
+                    <Button fx:id="castAbility" text="Cast Ability · Q" onAction="#toggleAbility" maxWidth="Infinity"/>
+                </VBox>
+            </VBox>
             <Label text="История ходов" styleClass="history-title"/>
-            <ListView fx:id="history" accessibleText="История ходов" minHeight="0" VBox.vgrow="ALWAYS"
-                      styleClass="move-list">
-                <placeholder>
-                    <Label text="Ходов пока нет" styleClass="history-empty"/>
-                </placeholder>
-            </ListView>
+            <StackPane alignment="BOTTOM_CENTER" minHeight="34" VBox.vgrow="ALWAYS">
+                <ListView fx:id="history" accessibleText="История ходов" minHeight="34" styleClass="move-list">
+                    <placeholder>
+                        <Label text="Ходов пока нет" styleClass="history-empty"/>
+                    </placeholder>
+                </ListView>
+                <VBox fx:id="drawOfferCard" visible="false" maxHeight="-Infinity" spacing="5" styleClass="draw-offer-card">
+                    <Label fx:id="drawOfferText" wrapText="true" styleClass="draw-offer-text"/>
+                    <HBox spacing="5">
+                        <Button fx:id="acceptDraw" text="Принять" onAction="#acceptDraw"/>
+                        <Button fx:id="declineDraw" text="Отклонить" onAction="#declineDraw"/>
+                    </HBox>
+                </VBox>
+            </StackPane>
         </VBox>
     </HBox>
 </VBox>

@@ -6,6 +6,7 @@ import com.elementalchess.engine.model.Effect.Kind;
 import com.elementalchess.engine.model.Effect.PieceTarget;
 import com.elementalchess.engine.model.MagicState;
 import com.elementalchess.engine.model.Mana;
+import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.Outcome;
 import com.elementalchess.engine.model.Piece.Color;
 import com.elementalchess.engine.model.Position;
@@ -21,11 +22,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MagicRepetitionTest {
     @Test
+    void openingRegenerationPhaseIsRelevantButLaterAbsoluteTurnNumberIsNot() {
+        var opening = ENGINE.newGame(GameMode.MAGIC).readyPosition();
+        var magic = opening.magic();
+        var afterOpening = withMagic(opening, magic.mana(), magic.effects(), 2);
+        assertNotEquals(MagicRepetitionKey.of(opening), MagicRepetitionKey.of(afterOpening));
+        assertEquals(MagicRepetitionKey.of(afterOpening),
+                MagicRepetitionKey.of(withMagic(opening, magic.mana(), magic.effects(), 20)));
+    }
+    @Test
     void eitherPlayersManaChangesTheKey() {
-        var opening = ENGINE.newGame().readyPosition();
+        var opening = ENGINE.newGame(GameMode.MAGIC).readyPosition();
         var key = MagicRepetitionKey.of(opening);
-        assertNotEquals(key, MagicRepetitionKey.of(withMagic(opening, new Mana(7, 5), Set.of(), 0)));
-        assertNotEquals(key, MagicRepetitionKey.of(withMagic(opening, new Mana(6, 6), Set.of(), 0)));
+        assertNotEquals(key, MagicRepetitionKey.of(withMagic(opening, new Mana(4, 2), Set.of(), 0)));
+        assertNotEquals(key, MagicRepetitionKey.of(withMagic(opening, new Mana(3, 3), Set.of(), 0)));
     }
 
     @Test
@@ -82,7 +92,7 @@ class MagicRepetitionTest {
 
         var victim = available.pieceIdAt(square("e5")).orElseThrow();
         var shield = new Effect(Kind.SHIELD, Color.BLACK, new PieceTarget(victim), 0);
-        assertEquals(MagicRepetitionKey.of(withMagic(absent, new Mana(6, 5), Set.of(shield), 1)),
+        assertNotEquals(MagicRepetitionKey.of(withMagic(absent, new Mana(6, 5), Set.of(shield), 1)),
                 MagicRepetitionKey.of(withMagic(available, new Mana(6, 5), Set.of(shield), 1)));
 
         var pinned = game("k7/8/8/K4pPr/8/8/8/8 w - f6 0 1").readyPosition();
@@ -92,14 +102,20 @@ class MagicRepetitionTest {
 
     @Test
     void changingManaDelaysVariantEquivalenceWithoutChangingOrdinaryModeOutcome() {
-        var state = ENGINE.newGame();
+        var classic = ENGINE.newGame();
+        var magic = ENGINE.newGame(GameMode.MAGIC);
         for (int cycle = 1; cycle <= 4; cycle++) {
-            state = play(state, "g1f3", "g8f6", "f3g1", "f6g8");
-            assertEquals(cycle < 4 ? 1 : 2, state.magicRepetitionCount());
-            assertEquals(cycle + 1, state.repetitions().get(RepetitionKey.of(state.position())));
+            classic = play(classic, "g1f3", "g8f6", "f3g1", "f6g8");
+            if (cycle <= 3) {
+                magic = play(magic, "g1f3", "g8f6", "f3g1", "f6g8");
+                assertEquals(1, magic.magicRepetitionCount());
+            }
+            assertEquals(cycle + 1, classic.repetitions().get(RepetitionKey.of(classic.position())));
         }
-        assertEquals(Outcome.REPETITION, state.outcome());
-        assertEquals(new Mana(10, 10), state.readyPosition().magic().mana());
+        assertEquals(Outcome.REPETITION, classic.outcome());
+        assertEquals(Outcome.ONGOING, magic.outcome());
+        assertEquals(new Mana(0, 0), classic.readyPosition().magic().mana());
+        assertEquals(new Mana(6, 6), magic.readyPosition().magic().mana());
     }
 
     private static ReadyPosition withMagic(ReadyPosition base, Mana mana, Set<Effect> effects, long ply) {

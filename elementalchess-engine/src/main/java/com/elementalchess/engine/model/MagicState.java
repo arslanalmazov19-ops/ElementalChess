@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public record MagicState(Mana mana, Map<PieceId, Integer> cooldowns, Set<Effect> effects) {
+    public static final MagicState CLASSIC = new MagicState(new Mana(0, 0), Map.of(), Set.of());
     public MagicState {
         Objects.requireNonNull(mana);
         cooldowns = Map.copyOf(cooldowns);
@@ -29,8 +30,8 @@ public record MagicState(Mana mana, Map<PieceId, Integer> cooldowns, Set<Effect>
         }
     }
 
-    public static MagicState firstTurn(Color active) {
-        return new MagicState(Mana.initial().regenerate(active), Map.of(), Set.of());
+    public static MagicState opening() {
+        return new MagicState(Mana.initial(), Map.of(), Set.of());
     }
 
     public int cooldown(PieceId id) {
@@ -40,6 +41,18 @@ public record MagicState(Mana mana, Map<PieceId, Integer> cooldowns, Set<Effect>
     public boolean affects(Kind kind, PieceId id) {
         return effects.stream().anyMatch(effect -> effect.kind() == kind
                 && effect.target() instanceof PieceTarget target && target.id().equals(id));
+    }
+
+    public boolean immobilized(PieceId id) {
+        return affects(Kind.FREEZE, id) || affects(Kind.STUN, id);
+    }
+
+    public MagicState removeEffect(Kind kind, PieceId id) {
+        if (!affects(kind, id)) {
+            return this;
+        }
+        var target = new PieceTarget(id);
+        return new MagicState(mana, cooldowns, retaining(effect -> effect.kind() != kind || !effect.target().equals(target)));
     }
 
     public Set<Square> walls() {
@@ -93,12 +106,11 @@ public record MagicState(Mana mana, Map<PieceId, Integer> cooldowns, Set<Effect>
         return new MagicState(mana, updated, effects);
     }
 
-    public MagicState expireFor(Color incoming, long halfTurn) {
+    public MagicState expireAt(long halfTurn) {
         if (effects.isEmpty()) {
             return this;
         }
-        return new MagicState(mana, cooldowns, retaining(effect -> effect.owner() != incoming
-                || effect.expiresAt() > halfTurn));
+        return new MagicState(mana, cooldowns, retaining(effect -> effect.expiresAt() > halfTurn));
     }
 
     public MagicState regenerate(Color incoming) {
