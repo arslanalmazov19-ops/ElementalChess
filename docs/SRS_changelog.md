@@ -1,5 +1,19 @@
 # SRS Change Log — Elemental Chess
 
+## Implemented v3.2 baseline
+
+[SRS v3.2](SRS_v3.2.md) records the implemented desktop game. The entries below describe product changes across the development passes rather than historical Git checkpoints.
+
+| Pass | Product and specification changes |
+| --- | --- |
+| v3.0 | Separate local Classic and Elemental modes, full magical interaction and action history, capped mana at 6, Piercing Strike in place of the Stone Wall ability, shield rebound, Stun and revised Ice Freeze. |
+| v3.1 | Double Jump moved to 4 MP / 4 cooldown. Added Self Thaw, optional bishop movement after Freeze, shield removal on successful casting, automatic magical threefold, classical current-position and prospective threefold claims, and elemental animation refinements. |
+| v3.2 | Both opening turns now start at 2 MP without regeneration. Shields absorb one hit. Added mutual agreement and two-offer allowances with the blocked-side reset, captured-piece rows, material advantage and remaining-duration badges. Improved the clarity of rook phasing. |
+
+The v3.2 design and test plan describe the current game screen and distinguish verified behavior from deferred menu, settings and other future work. See the [test baseline](TestPlan.md) for the 409 passing automated tests and the four manual checks still pending.
+
+## Historical specification revision v1.0 to v2.0
+
 **Transition:** v1.0 (2026-12-08) → v2.0 (2026-12-09)  
 **Status:** Candidate baseline, pending approval  
 **Review reference:** REV-001 (SRS_review.md)
