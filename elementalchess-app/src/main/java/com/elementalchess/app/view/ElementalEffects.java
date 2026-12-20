@@ -118,9 +118,8 @@ final class ElementalEffects {
         g.restore();
     }
 
-    static void spellbook(GraphicsContext g, Point2D king, int size, double time) {
+    static void spellbook(GraphicsContext g, Point2D center, int size, double time) {
         int px = Math.max(1, size / 23);
-        var center = king.add(0, -size * 0.34);
         int spread = 1 + (int) Math.round(4 * phase(time, 0, 0.23));
         g.save();
         g.setGlobalAlpha(Math.min(phase(time, 0, 0.10), 1 - phase(time, 0.70, 1)));

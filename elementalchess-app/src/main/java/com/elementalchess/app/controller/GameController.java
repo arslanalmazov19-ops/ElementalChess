@@ -5,6 +5,7 @@ import com.elementalchess.app.view.BoardView;
 import com.elementalchess.app.view.MagicVisuals;
 import com.elementalchess.app.view.ManaMeter;
 import com.elementalchess.app.view.MaterialDisplay;
+import com.elementalchess.app.view.PieceSprites;
 import com.elementalchess.engine.api.AbilityStatus;
 import com.elementalchess.engine.api.GameEngine.MoveOption;
 import com.elementalchess.engine.api.GameState;
@@ -15,6 +16,7 @@ import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.Move;
 import com.elementalchess.engine.model.MoveRecord;
 import com.elementalchess.engine.model.Outcome;
+import com.elementalchess.engine.model.Piece;
 import com.elementalchess.engine.model.Piece.Color;
 import com.elementalchess.engine.model.Piece.Type;
 import com.elementalchess.engine.model.Position.Square;
@@ -373,15 +375,19 @@ public final class GameController {
         dialog.setTitle("Превращение пешки");
         dialog.setHeaderText("Выберите фигуру");
         var choices = new LinkedHashMap<ButtonType, Action>();
+        var pane = dialog.getDialogPane();
+        var side = before.position().activeColor();
         for (Action action : actions) {
             Type promotion = switch (action) {
                 case Move move -> move.promotion().orElseThrow();
                 case AbilityAction cast -> cast.promotion().orElseThrow();
             };
-            choices.put(new ButtonType(pieceName(promotion)), action);
+            var choice = new ButtonType(pieceName(promotion));
+            choices.put(choice, action);
+            pane.getButtonTypes().add(choice);
+            ((Button) pane.lookupButton(choice)).setGraphic(PieceSprites.icon(new Piece(promotion, side), 30));
         }
-        dialog.getDialogPane().getButtonTypes().addAll(choices.keySet());
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Отмена", ButtonData.CANCEL_CLOSE));
+        pane.getButtonTypes().add(new ButtonType("Отмена", ButtonData.CANCEL_CLOSE));
         dialog.setResultConverter(choices::get);
         style(dialog);
         var picked = dialog.showAndWait();
@@ -528,7 +534,7 @@ public final class GameController {
         abilityPiece.setText(pieceName(ability.pieceType()));
         abilityName.setText(ability.displayName());
         abilityName.setTextFill(MagicVisuals.color(ability));
-        MagicVisuals.drawSymbol(abilityGlyph, ability);
+        MagicVisuals.drawSymbol(abilityGlyph, ability, session.state().position().activeColor());
         abilityDescription.setText(MagicVisuals.description(ability));
         int balance = session.state().mana(session.state().position().activeColor());
         String preview = selected.available() ? "\nПосле применения: " + (balance - ability.manaCost()) : "";

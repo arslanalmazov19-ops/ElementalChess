@@ -1,6 +1,7 @@
 package com.elementalchess.app.view;
 
 import com.elementalchess.engine.model.Ability;
+import com.elementalchess.engine.model.Piece;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.paint.Color;
 
@@ -38,9 +39,12 @@ public final class MagicVisuals {
         };
     }
 
-    public static void drawSymbol(Canvas canvas, Ability ability) {
+    public static void drawSymbol(Canvas canvas, Ability ability, Piece.Color side) {
         var graphics = canvas.getGraphicsContext2D();
-        graphics.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        PixelPieces.drawSymbol(graphics, ability.pieceType(), canvas.getWidth(), canvas.getHeight());
+        double width = canvas.getWidth();
+        double height = canvas.getHeight();
+        double size = Math.min(width, height);
+        graphics.clearRect(0, 0, width, height);
+        PieceSprites.draw(graphics, new Piece(ability.pieceType(), side), (width - size) / 2, (height - size) / 2, size);
     }
 }

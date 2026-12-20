@@ -413,7 +413,7 @@ public final class BoardView extends Region {
         if (position != null) {
             position.pieces().forEach((location, piece) -> {
                 if (!hidden(location)) {
-                    PixelPieces.draw(graphics, piece, squareX(location, square), squareY(location, square), square);
+                    PieceSprites.draw(graphics, piece, squareX(location, square), squareY(location, square), square);
                 }
             });
         }
@@ -599,7 +599,7 @@ public final class BoardView extends Region {
                 });
             }
             case ROYAL_SHIELD -> {
-                ElementalEffects.spellbook(graphics, from, square, travel);
+                ElementalEffects.spellbook(graphics, from.subtract(0, square * 0.60), square, travel);
                 BoardMagic.burst(graphics, to, square, color, (travel - 0.16) / 0.83);
                 BoardMagic.wave(graphics, to, square, color, (travel - 0.17) / 0.74);
             }
@@ -609,8 +609,9 @@ public final class BoardView extends Region {
     private void drawFire(GraphicsContext graphics, int square, Point2D from, Point2D to, boolean thaw) {
         double movement = ElementalEffects.phase(travel, thaw ? 0.48 : 0.17, thaw ? 0.94 : 0.73);
         var center = between(from, to, movement);
-        var feet = center.add(0, square * 0.24);
-        var origin = from.add(0, square * 0.24);
+        // The pawn's base sits near the bottom of the common sprite canvas.
+        var feet = center.add(0, square * 0.43);
+        var origin = from.add(0, square * 0.43);
         ElementalEffects.flame(graphics, origin, square, 1 - ElementalEffects.phase(travel, 0.12, 0.40));
         if (thaw) {
             double melt = 1 - ElementalEffects.phase(travel, 0.12, 0.59);
@@ -669,7 +670,7 @@ public final class BoardView extends Region {
     private void drawSpectralAt(GraphicsContext graphics, Point2D center) {
         int x = (int) Math.round(center.getX() - squareSize / 2.0);
         int y = (int) Math.round(center.getY() - squareSize / 2.0);
-        PixelPieces.drawSpectralSilhouette(graphics, magicMotion.piece().type(), x, y, squareSize, ElementalEffects.ETHER);
+        PieceSprites.drawRookOutline(graphics, magicMotion.piece().color(), x, y, squareSize);
     }
 
     private static double fractionAlong(Point2D from, Point2D to, Point2D point) {
@@ -732,7 +733,7 @@ public final class BoardView extends Region {
     private void drawPieceAt(GraphicsContext graphics, Piece piece, Point2D center) {
         int x = (int) Math.round(center.getX() - squareSize / 2.0);
         int y = (int) Math.round(center.getY() - squareSize / 2.0);
-        PixelPieces.draw(graphics, piece, x, y, squareSize);
+        PieceSprites.draw(graphics, piece, x, y, squareSize);
     }
 
     private void drawFloating() {
@@ -740,7 +741,7 @@ public final class BoardView extends Region {
         floating.setHeight(squareSize);
         var graphics = floating.getGraphicsContext2D();
         graphics.clearRect(0, 0, squareSize, squareSize);
-        PixelPieces.draw(graphics, held.piece(), 0, 0, squareSize);
+        PieceSprites.draw(graphics, held.piece(), 0, 0, squareSize);
         moveFloating();
         floating.setVisible(true);
     }

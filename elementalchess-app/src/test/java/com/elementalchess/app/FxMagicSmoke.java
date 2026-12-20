@@ -3,10 +3,12 @@ package com.elementalchess.app;
 import com.elementalchess.app.controller.GameController;
 import com.elementalchess.app.session.GameSession;
 import com.elementalchess.app.view.BoardView;
+import com.elementalchess.app.view.PieceSprites;
 import com.elementalchess.engine.api.GameEngine;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.AbilityAction;
 import com.elementalchess.engine.model.Action;
+import com.elementalchess.engine.model.CastlingRight;
 import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.MagicState;
 import com.elementalchess.engine.model.Mana;
@@ -25,6 +27,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -32,6 +35,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.image.PixelFormat;
+import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -84,6 +88,8 @@ public final class FxMagicSmoke {
         stage = new Stage();
         stage.setTitle("ElementalChess UI verification");
         stage.setScene(scene);
+        stage.setMinWidth(600);
+        stage.setMinHeight(490);
         stage.show();
         scene.getRoot().applyCss();
         scene.getRoot().layout();
@@ -97,7 +103,9 @@ public final class FxMagicSmoke {
         Platform.startup(() -> Platform.setImplicitExit(false));
         try {
             var ui = fx(FxMagicSmoke::new);
+            ui.verifyOpening(screenshots);
             ui.playFullGame(screenshots);
+            ui.verifyClassicTransitions(screenshots);
             ui.shieldInteractions(screenshots);
             ui.refinedChoicesAndDraws(screenshots);
             ui.mutualDraw(screenshots);
@@ -108,6 +116,206 @@ public final class FxMagicSmoke {
         } finally {
             Platform.exit();
         }
+    }
+
+    private void verifyOpening(Path screenshots) throws Exception {
+        fx(() -> {
+            require(session.state().position().pieces().size() == 32, "opening contains 32 pieces");
+            assertOpeningSprites();
+            return null;
+        });
+        shot(screenshots.resolve("initial-board.png"));
+        var dimensions = fx(() -> new Point2D(stage.getWidth(), stage.getHeight()));
+        var originalWidth = fx(canvas::getWidth);
+        fx(() -> {
+            stage.setWidth(stage.getMinWidth());
+            stage.setHeight(stage.getMinHeight());
+            return null;
+        });
+        awaitBoardWidth(originalWidth, false);
+        fx(() -> {
+            require(stage.getWidth() == 600 && stage.getHeight() == 490, "minimum window dimensions");
+            assertOpeningSprites();
+            return null;
+        });
+        shot(screenshots.resolve("minimum-window.png"));
+        fx(() -> {
+            dialog(() -> button("newGame").fire(), "Elemental Chess");
+            require(scene.lookup("#manaPanel").isVisible(), "magic mode at minimum size");
+            scene.getRoot().layout();
+            assertOpeningSprites();
+            return null;
+        });
+        shot(screenshots.resolve("minimum-window-elemental.png"));
+        var minimumWidth = fx(canvas::getWidth);
+        fx(() -> {
+            dialog(() -> button("newGame").fire(), "Classic Chess");
+            stage.setWidth(dimensions.getX());
+            stage.setHeight(dimensions.getY());
+            return null;
+        });
+        awaitBoardWidth(minimumWidth, true);
+        System.out.println("All 32 packaged opening sprites match at normal and minimum window sizes.");
+    }
+
+    private void awaitBoardWidth(double previous, boolean growing) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        while (!fx(() -> growing ? canvas.getWidth() > previous : canvas.getWidth() < previous)) {
+            require(System.nanoTime() < deadline, "board layout after resizing");
+            Thread.sleep(8);
+        }
+    }
+
+    private void assertOpeningSprites() {
+        var frame = canvas.snapshot(null, null);
+        session.state().position().pieces().forEach((square, piece) -> {
+            int size = boardSquareSize();
+            assertSprite(frame, piece, 28 + square.file() * size, 28 + (7 - square.rank()) * size, size);
+        });
+    }
+
+    private int boardSquareSize() {
+        return ((int) canvas.getWidth() - 56) / 8;
+    }
+
+    private static void assertSprite(WritableImage frame, Piece piece, int left, int top, int size) {
+        var reference = new Canvas(size, size);
+        reference.getGraphicsContext2D().drawImage(PieceSprites.icon(piece, size).getImage(), 0, 0, size, size);
+        var parameters = new SnapshotParameters();
+        parameters.setFill(javafx.scene.paint.Color.TRANSPARENT);
+        var expected = reference.snapshot(parameters, null).getPixelReader();
+        var actual = frame.getPixelReader();
+        int compared = 0;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                int pixel = expected.getArgb(x, y);
+                if ((pixel >>> 24) == 255) {
+                    int rendered = actual.getArgb(left + x, top + y);
+                    // The transparent reference and composited board can round RGB by a channel value.
+                    if (!similarColor(rendered, pixel)) {
+                        throw new AssertionError("Rendered sprite %s at (%d, %d): %08x instead of %08x"
+                                .formatted(piece, left + x, top + y, rendered, pixel));
+                    }
+                    compared++;
+                }
+            }
+        }
+        require(compared > 0, "visible sprite " + piece);
+    }
+
+    private static boolean similarColor(int actual, int expected) {
+        return Math.abs((actual & 255) - (expected & 255)) <= 2
+                && Math.abs((actual >>> 8 & 255) - (expected >>> 8 & 255)) <= 2
+                && Math.abs((actual >>> 16 & 255) - (expected >>> 16 & 255)) <= 2;
+    }
+
+    private void verifyClassicTransitions(Path screenshots) throws Exception {
+        var engine = new GameEngine();
+        fx(() -> {
+            loadFixture(engine.newGame());
+            mouse(MouseEvent.MOUSE_PRESSED, "e2");
+            mouse(MouseEvent.MOUSE_DRAGGED, "e4");
+            var floating = (Canvas) board.getChildrenUnmodifiable().getLast();
+            require(floating.isVisible(), "drag preview visible");
+            assertSprite(floating.snapshot(null, null), new Piece(PAWN, WHITE), 0, 0, boardSquareSize());
+            assertClearSquare(canvas.snapshot(null, null), at("e2"));
+            mouse(MouseEvent.MOUSE_RELEASED, "e4");
+            require(!floating.isVisible() && timeline("movement") != null, "drag hands off to movement");
+            return null;
+        });
+        awaitUnlocked();
+        for (var move : List.of("d7d5", "e4d5")) {
+            fx(() -> {
+                click(move.substring(0, 2)); click(move.substring(2));
+                require(timeline("movement") != null, "ordinary movement or capture animation");
+                return null;
+            });
+            awaitUnlocked();
+        }
+        fx(() -> {
+            require(scene.lookup("#materialDisplay").getAccessibleText().contains("пешка ×1, преимущество +1"),
+                    "ordinary capture and material display");
+            return null;
+        });
+        for (var right : CastlingRight.values()) {
+            var otherKing = new Position.Square(4, right.color().opponent().homeRank());
+            var king = new Piece(KING, right.color());
+            var rook = new Piece(ROOK, right.color());
+            var position = new Position(Map.of(right.kingHome(), king, right.rookHome(), rook,
+                    otherKing, new Piece(KING, right.color().opponent())),
+                    right.color(), Set.of(right), Optional.empty(), 0);
+            fx(() -> {
+                loadFixture(classicFixture(position));
+                click(right.kingHome().notation()); click(right.kingDestination().notation());
+                require(session.state().history().getLast().castling().orElseThrow() == right, "castling " + right);
+                var movement = timeline("movement");
+                movement.pause();
+                movement.jumpTo(movement.getTotalDuration().divide(2));
+                var frame = canvas.snapshot(null, null);
+                assertSlide(frame, king, right.kingHome(), right.kingDestination());
+                assertSlide(frame, rook, right.rookHome(), right.rookDestination());
+                movement.play();
+                return null;
+            });
+            awaitUnlocked();
+            fx(() -> {
+                var frame = canvas.snapshot(null, null);
+                assertSlide(frame, king, right.kingDestination(), right.kingDestination());
+                assertSlide(frame, rook, right.rookDestination(), right.rookDestination());
+                assertClearSquare(frame, right.kingHome());
+                assertClearSquare(frame, right.rookHome());
+                return null;
+            });
+        }
+        shot(screenshots.resolve("castling.png"));
+        fx(() -> {
+            var position = new Position(Map.of(at("a8"), new Piece(KING, BLACK), at("c6"), new Piece(KING, WHITE),
+                    at("b6"), new Piece(QUEEN, WHITE)), BLACK, Set.of(), Optional.empty(), 0);
+            loadFixture(classicFixture(position));
+            require(label("status").getText().contains("Пат"), "stalemate display");
+            require(button("resignGame").isDisabled(), "stalemate locks input");
+            var check = new Position(Map.of(at("a8"), new Piece(KING, BLACK), at("c6"), new Piece(KING, WHITE),
+                    at("a6"), new Piece(QUEEN, WHITE)), BLACK, Set.of(), Optional.empty(), 0);
+            loadFixture(classicFixture(check));
+            require(label("status").getText().contains("Шах!") && !button("resignGame").isDisabled(), "check display");
+            loadFixture(engine.newGame());
+            return null;
+        });
+        for (var move : List.of("f2f3", "e7e5", "g2g4", "d8h4")) {
+            fx(() -> { click(move.substring(0, 2)); click(move.substring(2)); return null; });
+            if (!move.equals("d8h4")) awaitUnlocked();
+        }
+        fx(() -> {
+            require(session.state().checkedKing().orElseThrow().equals(at("e1")), "checked king");
+            require(label("status").getText().contains("Мат") && button("resignGame").isDisabled(), "checkmate display");
+            return null;
+        });
+        System.out.println("Classic drag sprite, ordinary movement and capture, four castling animations, check, mate and stalemate passed.");
+    }
+
+    private void assertSlide(WritableImage frame, Piece piece, Position.Square from, Position.Square to) {
+        int size = boardSquareSize();
+        int left = (int) Math.round(28 + (from.file() + to.file()) * size / 2.0);
+        assertSprite(frame, piece, left, 28 + (7 - from.rank()) * size, size);
+    }
+
+    private void assertClearSquare(WritableImage frame, Position.Square square) {
+        int size = boardSquareSize();
+        int left = 28 + square.file() * size;
+        int top = 28 + (7 - square.rank()) * size;
+        var pixels = frame.getPixelReader();
+        int background = pixels.getArgb(left + 4, top + 4);
+        for (int y = 4; y < size - 4; y++) {
+            for (int x = 4; x < size - 4; x++) {
+                require(pixels.getArgb(left + x, top + y) == background, "vacated square " + square.notation());
+            }
+        }
+    }
+
+    private static GameState classicFixture(Position position) throws ReflectiveOperationException {
+        var seed = GameEngine.class.getDeclaredMethod("newGame", ReadyPosition.class, GameMode.class);
+        seed.setAccessible(true);
+        return (GameState) seed.invoke(new GameEngine(), ReadyPosition.start(position, GameMode.CLASSIC), GameMode.CLASSIC);
     }
 
     private void playFullGame(Path screenshots) throws Exception {
@@ -414,6 +622,7 @@ public final class FxMagicSmoke {
                 click(turn.from()); key(KeyCode.Q);
                 engine.abilitySelectionPrefix(current, action).ifPresent(cell -> click(cell.notation()));
                 click(turn.finalCell());
+                timeline("movement").pause();
                 return null;
             });
             captureFrames(folder, turn.ability().name());
@@ -422,6 +631,7 @@ public final class FxMagicSmoke {
         fx(() -> {
             loadFixture(frozenPawn());
             click("e2"); key(KeyCode.Q); click("e4");
+            timeline("movement").pause();
             return null;
         });
         captureFrames(folder, SELF_THAW.name());
@@ -648,10 +858,21 @@ public final class FxMagicSmoke {
                 var type = pane.getButtonTypes().stream()
                         .filter(item -> choice == null ? item.getButtonData().isCancelButton() : choice.equals(item.getText()))
                         .findFirst().orElseThrow();
+                if (pane.getHeaderText() != null && pane.getHeaderText().equals("Выберите фигуру")) {
+                    var side = session.state().position().activeColor();
+                    var types = Map.of("Ферзь", QUEEN, "Ладья", ROOK, "Слон", BISHOP, "Конь", KNIGHT);
+                    require(pane.getButtonTypes().size() == types.size() + 1, "four promotion options and cancel");
+                    for (var option : pane.getButtonTypes()) {
+                        if (option.getButtonData().isCancelButton()) continue;
+                        var icon = (ImageView) ((Button) pane.lookupButton(option)).getGraphic();
+                        require(icon.getImage() == PieceSprites.icon(new Piece(types.get(option.getText()), side), 30).getImage(),
+                                "promotion option sprite " + option.getText());
+                    }
+                }
                 beforeConfirm.run();
                 ((Button) pane.lookupButton(type)).fire();
-            } catch (RuntimeException failure) {
-                error.set(failure);
+            } catch (RuntimeException | AssertionError failure) {
+                error.set(new IllegalStateException("Dialog verification failed", failure));
                 dialog.hide();
             }
         });

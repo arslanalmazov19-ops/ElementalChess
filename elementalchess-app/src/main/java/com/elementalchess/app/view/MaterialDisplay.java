@@ -50,7 +50,7 @@ public final class MaterialDisplay extends Canvas {
             if (count == 0) continue;
             g.setFill(javafx.scene.paint.Color.web("#6E7C89"));
             g.fillRoundRect(x, y + 1, 15, 15, 3, 3);
-            PixelPieces.draw(g, new Piece(type, enemy), x, y + 1, 15);
+            PieceSprites.draw(g, new Piece(type, enemy), x, y + 1, 15);
             if (count > 1) {
                 g.setFont(COUNT);
                 g.setFill(TEXT);
