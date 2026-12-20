@@ -89,6 +89,8 @@ public final class BoardView extends Region {
     private double checkIntensity;
 
     public BoardView() {
+        canvas.getGraphicsContext2D().setImageSmoothing(true);
+        floating.getGraphicsContext2D().setImageSmoothing(true);
         floating.setManaged(false);
         floating.setMouseTransparent(true);
         floating.setVisible(false);
@@ -413,7 +415,8 @@ public final class BoardView extends Region {
         if (position != null) {
             position.pieces().forEach((location, piece) -> {
                 if (!hidden(location)) {
-                    PieceSprites.draw(graphics, piece, squareX(location, square), squareY(location, square), square);
+                    PieceSprites.drawOnBoard(graphics, piece, squareX(location, square), squareY(location, square),
+                            square, lightSquare(location.file(), SIZE - 1 - location.rank()));
                 }
             });
         }
@@ -599,7 +602,8 @@ public final class BoardView extends Region {
                 });
             }
             case ROYAL_SHIELD -> {
-                ElementalEffects.spellbook(graphics, from.subtract(0, square * 0.60), square, travel);
+                double crownOffset = square * (PieceSprites.silhouette(magicMotion.piece()).top() - 0.5);
+                ElementalEffects.spellbook(graphics, from.add(0, crownOffset - square * 0.145), square, travel);
                 BoardMagic.burst(graphics, to, square, color, (travel - 0.16) / 0.83);
                 BoardMagic.wave(graphics, to, square, color, (travel - 0.17) / 0.74);
             }
@@ -609,9 +613,9 @@ public final class BoardView extends Region {
     private void drawFire(GraphicsContext graphics, int square, Point2D from, Point2D to, boolean thaw) {
         double movement = ElementalEffects.phase(travel, thaw ? 0.48 : 0.17, thaw ? 0.94 : 0.73);
         var center = between(from, to, movement);
-        // The pawn's base sits near the bottom of the common sprite canvas.
-        var feet = center.add(0, square * 0.43);
-        var origin = from.add(0, square * 0.43);
+        double baseOffset = square * (PieceSprites.silhouette(magicMotion.piece()).base() - 0.5);
+        var feet = center.add(0, baseOffset);
+        var origin = from.add(0, baseOffset);
         ElementalEffects.flame(graphics, origin, square, 1 - ElementalEffects.phase(travel, 0.12, 0.40));
         if (thaw) {
             double melt = 1 - ElementalEffects.phase(travel, 0.12, 0.59);
@@ -619,7 +623,8 @@ public final class BoardView extends Region {
                     (int) (from.getY() - square / 2.0), square, melt);
         } else {
             var direction = to.subtract(from).normalize();
-            ElementalEffects.fireTrail(graphics, center.subtract(direction.multiply(square * 0.20)), direction, square, travel);
+            var trail = center.add(0, baseOffset * 0.65).subtract(direction.multiply(square * 0.20));
+            ElementalEffects.fireTrail(graphics, trail, direction, square, travel);
             ElementalEffects.fragments(graphics, feet, square, MagicVisuals.color(Ability.FIRE_DASH),
                     (travel - 0.55) / 0.55, true);
         }
@@ -733,7 +738,9 @@ public final class BoardView extends Region {
     private void drawPieceAt(GraphicsContext graphics, Piece piece, Point2D center) {
         int x = (int) Math.round(center.getX() - squareSize / 2.0);
         int y = (int) Math.round(center.getY() - squareSize / 2.0);
-        PieceSprites.draw(graphics, piece, x, y, squareSize);
+        int file = (int) Math.floor((center.getX() - GUTTER) / squareSize);
+        int row = (int) Math.floor((center.getY() - GUTTER) / squareSize);
+        PieceSprites.drawOnBoard(graphics, piece, x, y, squareSize, lightSquare(file, row));
     }
 
     private void drawFloating() {
@@ -741,7 +748,9 @@ public final class BoardView extends Region {
         floating.setHeight(squareSize);
         var graphics = floating.getGraphicsContext2D();
         graphics.clearRect(0, 0, squareSize, squareSize);
-        PieceSprites.draw(graphics, held.piece(), 0, 0, squareSize);
+        var origin = held.from();
+        PieceSprites.drawOnBoard(graphics, held.piece(), 0, 0, squareSize,
+                lightSquare(origin.file(), SIZE - 1 - origin.rank()));
         moveFloating();
         floating.setVisible(true);
     }
@@ -865,10 +874,14 @@ public final class BoardView extends Region {
     private static void drawSquares(GraphicsContext graphics, int square) {
         for (int row = 0; row < SIZE; row++) {
             for (int file = 0; file < SIZE; file++) {
-                graphics.setFill((row + file) % 2 == 0 ? LIGHT_SQUARE : DARK_SQUARE);
+                graphics.setFill(lightSquare(file, row) ? LIGHT_SQUARE : DARK_SQUARE);
                 graphics.fillRect(GUTTER + file * square, GUTTER + row * square, square, square);
             }
         }
+    }
+
+    private static boolean lightSquare(int file, int row) {
+        return (file + row) % 2 == 0;
     }
 
     private static void drawCoordinates(GraphicsContext graphics, int square) {

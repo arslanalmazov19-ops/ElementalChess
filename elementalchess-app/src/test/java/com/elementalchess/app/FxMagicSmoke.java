@@ -80,7 +80,7 @@ public final class FxMagicSmoke {
 
     private FxMagicSmoke() throws Exception {
         var loader = new FXMLLoader(ElementalChessApplication.class.getResource("game.fxml"));
-        scene = new Scene(loader.load(), 1280, 720);
+        scene = new Scene(loader.load(), 826, 630);
         controller = loader.getController();
         var field = GameController.class.getDeclaredField("session");
         field.setAccessible(true);
@@ -125,7 +125,8 @@ public final class FxMagicSmoke {
             return null;
         });
         shot(screenshots.resolve("initial-board.png"));
-        var dimensions = fx(() -> new Point2D(stage.getWidth(), stage.getHeight()));
+        var frameInsets = fx(() -> new Point2D(stage.getWidth() - scene.getWidth(),
+                stage.getHeight() - scene.getHeight()));
         var originalWidth = fx(canvas::getWidth);
         fx(() -> {
             stage.setWidth(stage.getMinWidth());
@@ -147,14 +148,14 @@ public final class FxMagicSmoke {
             return null;
         });
         shot(screenshots.resolve("minimum-window-elemental.png"));
-        var minimumWidth = fx(canvas::getWidth);
         fx(() -> {
             dialog(() -> button("newGame").fire(), "Classic Chess");
-            stage.setWidth(dimensions.getX());
-            stage.setHeight(dimensions.getY());
+            // Keep the existing interaction and timing scenarios at their standard test viewport.
+            stage.setWidth(1280 + frameInsets.getX());
+            stage.setHeight(720 + frameInsets.getY());
             return null;
         });
-        awaitBoardWidth(minimumWidth, true);
+        awaitBoardWidth(originalWidth, true);
         System.out.println("All 32 packaged opening sprites match at normal and minimum window sizes.");
     }
 
@@ -170,7 +171,15 @@ public final class FxMagicSmoke {
         var frame = canvas.snapshot(null, null);
         session.state().position().pieces().forEach((square, piece) -> {
             int size = boardSquareSize();
-            assertSprite(frame, piece, 28 + square.file() * size, 28 + (7 - square.rank()) * size, size);
+            int left = 28 + square.file() * size;
+            int top = 28 + (7 - square.rank()) * size;
+            assertSprite(frame, piece, left, top, size);
+            var pixels = frame.getPixelReader();
+            int y = top + (int) (size * 0.958);
+            int background = pixels.getArgb(left + size / 10, y) & 255;
+            int contact = pixels.getArgb(left + size / 2, y) & 255;
+            require(background - contact >= 4 && background - contact <= 65,
+                    "subtle contact shadow beneath " + square.notation());
         });
     }
 
@@ -189,10 +198,11 @@ public final class FxMagicSmoke {
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 int pixel = expected.getArgb(x, y);
-                if ((pixel >>> 24) == 255) {
+                int alpha = pixel >>> 24;
+                if (alpha >= 240) {
                     int rendered = actual.getArgb(left + x, top + y);
-                    // The transparent reference and composited board can round RGB by a channel value.
-                    if (!similarColor(rendered, pixel)) {
+                    // Allow the contribution of the background and rounding during compositing.
+                    if (!similarColor(rendered, pixel, 255 - alpha + 2)) {
                         throw new AssertionError("Rendered sprite %s at (%d, %d): %08x instead of %08x"
                                 .formatted(piece, left + x, top + y, rendered, pixel));
                     }
@@ -200,19 +210,42 @@ public final class FxMagicSmoke {
                 }
             }
         }
-        require(compared > 0, "visible sprite " + piece);
+        require(compared >= size * size / 8, "visible sprite " + piece);
     }
 
-    private static boolean similarColor(int actual, int expected) {
-        return Math.abs((actual & 255) - (expected & 255)) <= 2
-                && Math.abs((actual >>> 8 & 255) - (expected >>> 8 & 255)) <= 2
-                && Math.abs((actual >>> 16 & 255) - (expected >>> 16 & 255)) <= 2;
+    private static boolean similarColor(int actual, int expected, int tolerance) {
+        return Math.abs((actual & 255) - (expected & 255)) <= tolerance
+                && Math.abs((actual >>> 8 & 255) - (expected >>> 8 & 255)) <= tolerance
+                && Math.abs((actual >>> 16 & 255) - (expected >>> 16 & 255)) <= tolerance;
     }
 
     private void verifyClassicTransitions(Path screenshots) throws Exception {
         var engine = new GameEngine();
         fx(() -> {
             loadFixture(engine.newGame());
+            var before = session.state();
+            drag("e2", "e5");
+            require(session.state() == before, "illegal drop preserves the game");
+            var returning = timeline("movement");
+            require(returning != null, "illegal drop plays the return animation");
+            var frame = canvas.snapshot(null, null);
+            var landing = at("e5");
+            assertSlide(frame, new Piece(PAWN, WHITE), landing, landing);
+            assertClearSquare(frame, at("e2"));
+            return null;
+        });
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        while (fx(() -> timeline("movement") != null)) {
+            require(System.nanoTime() < deadline, "return animation completes");
+            Thread.sleep(8);
+        }
+        fx(() -> {
+            var origin = at("e2");
+            assertSlide(canvas.snapshot(null, null), new Piece(PAWN, WHITE), origin, origin);
+            return null;
+        });
+        verifyAnnotations(screenshots);
+        fx(() -> {
             mouse(MouseEvent.MOUSE_PRESSED, "e2");
             mouse(MouseEvent.MOUSE_DRAGGED, "e4");
             var floating = (Canvas) board.getChildrenUnmodifiable().getLast();
@@ -221,6 +254,10 @@ public final class FxMagicSmoke {
             assertClearSquare(canvas.snapshot(null, null), at("e2"));
             mouse(MouseEvent.MOUSE_RELEASED, "e4");
             require(!floating.isVisible() && timeline("movement") != null, "drag hands off to movement");
+            var frame = canvas.snapshot(null, null);
+            var landing = at("e4");
+            assertSlide(frame, new Piece(PAWN, WHITE), landing, landing);
+            assertClearSquare(frame, at("e2"));
             return null;
         });
         awaitUnlocked();
@@ -290,7 +327,28 @@ public final class FxMagicSmoke {
             require(label("status").getText().contains("Мат") && button("resignGame").isDisabled(), "checkmate display");
             return null;
         });
-        System.out.println("Classic drag sprite, ordinary movement and capture, four castling animations, check, mate and stalemate passed.");
+        System.out.println("Classic drag, invalid-drop return, annotations, capture, four castlings, check, mate and stalemate passed.");
+    }
+
+    private void verifyAnnotations(Path screenshots) throws Exception {
+        fx(() -> {
+            int size = boardSquareSize();
+            int markX = 28 + 4 * size + size / 2;
+            int markY = 28 + 5 * size + size / 2;
+            int arrowX = 28 + size;
+            int arrowY = 28 + 4 * size + size / 2;
+            var baseline = canvas.snapshot(null, null).getPixelReader();
+            mouse(MouseEvent.MOUSE_PRESSED, "e3", MouseButton.SECONDARY);
+            mouse(MouseEvent.MOUSE_RELEASED, "e3", MouseButton.SECONDARY);
+            mouse(MouseEvent.MOUSE_PRESSED, "a4", MouseButton.SECONDARY);
+            mouse(MouseEvent.MOUSE_DRAGGED, "b4", MouseButton.SECONDARY);
+            mouse(MouseEvent.MOUSE_RELEASED, "b4", MouseButton.SECONDARY);
+            var annotated = canvas.snapshot(null, null).getPixelReader();
+            require(annotated.getArgb(markX, markY) != baseline.getArgb(markX, markY), "visible square marker");
+            require(annotated.getArgb(arrowX, arrowY) != baseline.getArgb(arrowX, arrowY), "visible Pixel Arrow");
+            return null;
+        });
+        shot(screenshots.resolve("annotations.png"));
     }
 
     private void assertSlide(WritableImage frame, Piece piece, Position.Square from, Position.Square to) {
@@ -900,13 +958,19 @@ public final class FxMagicSmoke {
     }
 
     private void mouse(EventType<MouseEvent> event, String cell) {
+        mouse(event, cell, MouseButton.PRIMARY);
+    }
+
+    private void mouse(EventType<MouseEvent> event, String cell, MouseButton button) {
         var square = at(cell);
         double padding = 28;
         double size = (canvas.getWidth() - 2 * padding) / 8;
         Point2D point = canvas.localToScene(padding + (square.file() + 0.5) * size,
                 padding + (7.5 - square.rank()) * size);
-        Event.fireEvent(canvas, new MouseEvent(event, point.getX(), point.getY(), 0, 0, MouseButton.PRIMARY, 1,
-                false, false, false, false, event != MouseEvent.MOUSE_RELEASED, false, false,
+        boolean down = event != MouseEvent.MOUSE_RELEASED;
+        Event.fireEvent(canvas, new MouseEvent(event, point.getX(), point.getY(), 0, 0, button, 1,
+                false, false, false, false, down && button == MouseButton.PRIMARY, false,
+                down && button == MouseButton.SECONDARY,
                 false, false, event != MouseEvent.MOUSE_DRAGGED, new PickResult(canvas, point.getX(), point.getY())));
     }
 
