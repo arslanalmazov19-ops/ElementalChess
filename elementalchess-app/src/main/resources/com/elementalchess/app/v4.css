@@ -1,0 +1,33 @@
+.root {
+    -fx-base: #262036;
+    -fx-accent: #bb9ae6;
+    -fx-focus-color: #d6b9ff;
+    -fx-faint-focus-color: transparent;
+    -fx-font-family: "Segoe UI";
+}
+.label { -fx-text-fill: #ece3f0; }
+.menu-title {
+    -fx-text-fill: #f8eeff;
+    -fx-effect: dropshadow(gaussian, #251530, 9, 0.45, 0, 3);
+}
+.arcane-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #f7edff;
+    -fx-border-image-source: url("assets/menu/buttons/normal.png");
+    -fx-border-image-slice: 14 30 14 30 fill;
+    -fx-border-image-width: 12 28 12 28;
+    -fx-border-image-repeat: stretch;
+    -fx-pref-width: 252px;
+    -fx-min-height: 43px;
+    -fx-padding: 8px 26px;
+    -fx-font-size: 15px;
+    -fx-cursor: hand;
+}
+.arcane-button:hover, .arcane-button:focused {
+    -fx-border-image-source: url("assets/menu/buttons/hover.png");
+}
+.arcane-button:pressed { -fx-opacity: 0.78; }
+.arcane-button:disabled {
+    -fx-opacity: 0.68;
+    -fx-border-image-source: url("assets/menu/buttons/disabled.png");
+}

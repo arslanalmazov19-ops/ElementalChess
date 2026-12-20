@@ -134,14 +134,25 @@ public final class GameController {
         dialog.getDialogPane().getButtonTypes().addAll(classic, magic, ButtonType.CANCEL);
         dialog.setResultConverter(button -> button == classic ? GameMode.CLASSIC : button == magic ? GameMode.MAGIC : null);
         style(dialog);
-        dialog.showAndWait().ifPresent(mode -> {
-            board.resetBoardEffects();
-            session.restart(mode);
-            feedback = "";
-            resetStatusFade();
-            history.getItems().clear();
-            refreshBoard(false);
-        });
+        dialog.showAndWait().ifPresent(this::startGame);
+    }
+
+    public void startGame(GameMode mode) {
+        board.resetBoardEffects();
+        session.restart(mode);
+        feedback = "";
+        resetStatusFade();
+        history.getItems().clear();
+        refreshBoard(false);
+    }
+
+    public void setTheme(com.elementalchess.app.view.VisualAssets.Theme theme) {
+        board.setTheme(theme);
+    }
+
+    public void dispose() {
+        board.resetBoardEffects();
+        resetStatusFade();
     }
 
     @FXML

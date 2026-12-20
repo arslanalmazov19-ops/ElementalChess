@@ -41,7 +41,7 @@ import java.util.function.Predicate;
 public final class BoardView extends Region {
     private static final int SIZE = Position.SIZE;
     private static final int GUTTER = 28;
-    private static final int MAX_SQUARE = 66;
+    private static final int MAX_SQUARE = 88;
     private static final double DRAG_THRESHOLD = 5;
     private static final Duration MOVE_DURATION = Duration.millis(150);
     private static final Duration CHECK_DURATION = Duration.millis(500);
@@ -59,6 +59,7 @@ public final class BoardView extends Region {
 
     private final Canvas canvas = new Canvas();
     private final Canvas floating = new Canvas();
+    private VisualAssets.Theme theme;
     private final BoardAnnotations annotations = new BoardAnnotations();
     private Position position;
     private Square selected;
@@ -97,6 +98,11 @@ public final class BoardView extends Region {
         getChildren().addAll(canvas, floating);
         setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         setAccessibleText("Шахматная доска. Белые фигуры снизу.");
+    }
+
+    public void setTheme(VisualAssets.Theme theme) {
+        this.theme = theme;
+        repaint();
     }
 
     public void setMoveHandlers(Consumer<Square> click, Predicate<Square> beginDrag, BiConsumer<Square, Square> drop) {
@@ -404,8 +410,14 @@ public final class BoardView extends Region {
         double extent = canvas.getWidth();
         GraphicsContext graphics = canvas.getGraphicsContext2D();
         graphics.clearRect(0, 0, extent, extent);
-        drawFrame(graphics, SIZE * square);
-        drawSquares(graphics, square);
+        int boardSize = SIZE * square;
+        if (theme == null) {
+            drawFrame(graphics, boardSize);
+            drawSquares(graphics, square);
+        } else {
+            VisualAssets.drawFrame(graphics, theme.frame(), GUTTER, GUTTER, boardSize, Math.min(24, square * 0.30));
+            graphics.drawImage(theme.board(), GUTTER, GUTTER, boardSize, boardSize);
+        }
         drawCoordinates(graphics, square);
         drawHighlights(graphics, square);
         for (Square mark : annotations.marks()) {
