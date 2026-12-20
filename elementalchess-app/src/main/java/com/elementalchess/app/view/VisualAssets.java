@@ -2,11 +2,6 @@ package com.elementalchess.app.view;
 
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundImage;
-import javafx.scene.layout.BackgroundPosition;
-import javafx.scene.layout.BackgroundRepeat;
-import javafx.scene.layout.BackgroundSize;
 import javafx.scene.text.Font;
 
 import java.util.HashMap;
@@ -51,11 +46,6 @@ public final class VisualAssets {
             Font font = resource == null ? null : Font.loadFont(resource.toExternalForm(), 16);
             return font == null ? "Serif" : font.getFamily();
         }
-    }
-
-    public static Background cover(Image image) {
-        return new Background(new BackgroundImage(image, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
-                        BackgroundPosition.CENTER, new BackgroundSize(0, 0, false, false, false, true)));
     }
 
     public enum Theme {

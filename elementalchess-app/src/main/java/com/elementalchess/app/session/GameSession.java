@@ -171,6 +171,10 @@ public final class GameSession {
         inputLocked = false;
     }
 
+    public boolean animationInProgress() {
+        return inputLocked;
+    }
+
     public void resign() {
         if (canInteract()) {
             publish(engine.resign(state));

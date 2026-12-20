@@ -15,6 +15,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.VPos;
 import javafx.scene.AccessibleRole;
@@ -109,6 +110,24 @@ public final class BoardView extends Region {
 
     public void setLanguage(Language language) {
         this.language = language;
+    }
+
+    private static int cellSize(double width, double height) {
+        return Math.max(0, Math.min(MAX_SQUARE, (int) ((Math.min(width, height) - 2 * GUTTER) / SIZE)));
+    }
+
+    static double frameWidth(double width, double height) {
+        int cell = cellSize(width, height);
+        return SIZE * cell + 2 * Math.min(24, cell * 0.30);
+    }
+
+    public Bounds squareOnScreen(Square square) {
+        return canvas.localToScreen(new javafx.geometry.BoundingBox(squareX(square, squareSize),
+                squareY(square, squareSize), squareSize, squareSize));
+    }
+
+    public Bounds boardOnScreen() {
+        return canvas.localToScreen(canvas.getLayoutBounds());
     }
 
     public void setMoveHandlers(Consumer<Square> click, Predicate<Square> beginDrag, BiConsumer<Square, Square> drop) {
@@ -390,7 +409,7 @@ public final class BoardView extends Region {
 
     @Override
     protected void layoutChildren() {
-        int square = Math.min(MAX_SQUARE, (int) ((Math.min(getWidth(), getHeight()) - 2 * GUTTER) / SIZE));
+        int square = cellSize(getWidth(), getHeight());
         squareSize = square;
         if (square <= 0) {
             canvas.setWidth(0);

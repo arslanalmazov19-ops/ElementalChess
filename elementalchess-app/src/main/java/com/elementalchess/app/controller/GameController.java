@@ -32,17 +32,21 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Popup;
 import javafx.util.Duration;
 
 import java.util.LinkedHashMap;
@@ -74,8 +78,8 @@ public final class GameController {
     private VBox statusPanel;
     @FXML
     private ListView<String> history;
-    @FXML private Label modeSubtitle;
     @FXML private HBox manaPanel;
+    @FXML private HBox blackManaPanel;
     @FXML private ManaMeter whiteMana;
     @FXML private ManaMeter blackMana;
     @FXML private VBox gamePanel;
@@ -100,13 +104,44 @@ public final class GameController {
     @FXML private MaterialDisplay materialDisplay;
     private final Tooltip drawOfferHelp = new Tooltip();
     @FXML private Button resignGame;
-    @FXML private CheckBox highlights;
+    private boolean showLegalDots = true;
     @FXML private Label historyHeading;
     @FXML private Label historyEmpty;
     @FXML private Button newGame;
+    @FXML private StackPane gameRoot;
+    @FXML private StackPane abilityColumn;
+    @FXML private ScrollPane abilityScroll;
+    @FXML private HBox whiteBar;
+    @FXML private HBox blackBar;
+    @FXML private Label whitePlayer;
+    @FXML private Label blackPlayer;
+    @FXML private Label elementName;
+    @FXML private HBox historyColumns;
+    @FXML private MaterialDisplay blackMaterial;
+    @FXML private VBox confirmationCard;
+    @FXML private Label confirmationTitle;
+    @FXML private Label confirmationText;
+    @FXML private Button confirmAction;
+    @FXML private Button cancelAction;
+    @FXML private StackPane resultOverlay;
+    @FXML private Label resultTitle;
+    @FXML private Label resultReason;
+    @FXML private Button resultMenu;
+    @FXML private Button resultSettings;
+    private Runnable pendingConfirmation;
+    private Popup promotionPopup;
+    private Runnable menu = () -> { };
+    private Runnable settings = () -> { };
 
     @FXML
     private void initialize() {
+        materialDisplay.setPlayer(Color.WHITE);
+        blackMaterial.setPlayer(Color.BLACK);
+        abilityScroll.maxHeightProperty().bind(abilityColumn.heightProperty().map(height ->
+                Math.min(height.doubleValue(), 370)));
+        gameRoot.widthProperty().addListener((observable, before, after) -> layoutResult());
+        gameRoot.heightProperty().addListener((observable, before, after) -> layoutResult());
+        abilityScroll.setPrefViewportHeight(320);
         Tooltip.install(drawOfferControl, drawOfferHelp);
         board.setMoveHandlers(this::selectSquare, this::beginDrag, this::drop);
         EventHandler<KeyEvent> keyboard = this::handleKey;
@@ -123,58 +158,144 @@ public final class GameController {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty ? null : item);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                String[] columns = item.split("\t", -1);
+                if (columns.length == 3) {
+                    setText(null);
+                    setGraphic(historyRow(columns[0], columns[1], columns[2]));
+                } else {
+                    setGraphic(null);
+                    setText(item);
+                }
             }
         });
         setPreferences(Language.RU, true);
     }
 
+    private void layoutResult() {
+        resultOverlay.resizeRelocate(0, 0, gameRoot.getWidth(), gameRoot.getHeight());
+    }
+
+    private static HBox historyRow(String number, String white, String black) {
+        var index = new Label(number);
+        index.setMinWidth(21);
+        var first = new Label(white);
+        var second = new Label(black);
+        for (var label : List.of(first, second)) {
+            label.setMinWidth(0);
+            label.setPrefWidth(0);
+            label.setMaxWidth(Double.MAX_VALUE);
+            label.setWrapText(true);
+            HBox.setHgrow(label, Priority.ALWAYS);
+        }
+        var row = new HBox(5, index, first, second);
+        first.prefWidthProperty().bind(row.widthProperty().subtract(31).divide(2));
+        second.prefWidthProperty().bind(first.prefWidthProperty());
+        return row;
+    }
+
     public void setPreferences(Language language, boolean dots) {
         this.language = language;
-        highlights.setSelected(dots);
-        highlights.setText(language.text("Показывать доступные ходы", "Show legal move dots"));
+        showLegalDots = dots;
         historyHeading.setText(language.text("История ходов", "Move History"));
         historyEmpty.setText(language.text("Ходов пока нет", "No moves yet"));
         history.setAccessibleText(historyHeading.getText());
         newGame.setText(language.text("Новая партия", "New Game"));
+        resultMenu.setText(language.text("Главное меню", "Main Menu"));
+        resultSettings.setText(language.text("Настройки", "Settings"));
+        cancelAction.setText(language.text("Отмена", "Cancel"));
+        whitePlayer.setText(language.side(Color.WHITE));
+        blackPlayer.setText(language.side(Color.BLACK));
+        historyColumns.getChildren().setAll(historyRow("#", language.side(Color.WHITE), language.side(Color.BLACK)));
+        HBox.setHgrow(historyColumns.getChildren().getFirst(), Priority.ALWAYS);
         resignGame.setText(language.text("Сдаться", "Resign"));
         claimDraw.setText(language.text("Заявить ничью", "Claim Draw"));
         stayAbility.setText(language.text("Применить без хода", "Cast without moving"));
         acceptDraw.setText(language.text("Принять", "Accept"));
         declineDraw.setText(language.text("Отклонить", "Decline"));
         materialDisplay.setLanguage(language);
+        blackMaterial.setLanguage(language);
         whiteMana.setLanguage(language);
         blackMana.setLanguage(language);
         board.setLanguage(language);
-        history.getItems().setAll(historyText.stream().map(item -> language == Language.EN ? item.en() : item.ru()).toList());
+        history.getItems().clear();
+        historyText.forEach(item -> appendHistoryRow(language == Language.EN ? item.en() : item.ru()));
         refreshBoard(false);
     }
 
     private void addHistory(Function<Language, String> text) {
         var entry = new HistoryText(text.apply(Language.RU), text.apply(Language.EN));
         historyText.add(entry);
-        history.getItems().add(language == Language.EN ? entry.en() : entry.ru());
+        appendHistoryRow(language == Language.EN ? entry.en() : entry.ru());
+    }
+
+    private void appendHistoryRow(String item) {
+        var items = history.getItems();
+        int separator = item.indexOf(' ');
+        if (separator <= 1 || !Character.isDigit(item.charAt(0))
+                || (item.charAt(separator - 1) != '.' && item.charAt(separator - 1) != '…')) {
+            items.add(item);
+            return;
+        }
+        String number = item.substring(0, separator - 1);
+        String move = item.substring(separator + 1);
+        if (item.charAt(separator - 1) == '.') {
+            items.add(number + "\t" + move + "\t");
+            return;
+        }
+        String preceding = items.isEmpty() ? "" : items.getLast();
+        if (preceding.startsWith(number + "\t") && preceding.endsWith("\t")) {
+            items.set(items.size() - 1, preceding + move);
+        } else {
+            items.add(number + "\t\t" + move);
+        }
     }
 
     private record HistoryText(String ru, String en) { }
 
     @FXML
     private void restart() {
-        var dialog = new Dialog<GameMode>();
-        dialog.setTitle(language.text("Новая партия", "New Game"));
-        dialog.setHeaderText(language.text("Выберите режим игры", "Choose a game mode"));
-        if (unfinished()) {
-            dialog.setContentText(language.text("Выбор режима завершит текущую партию.", "Selecting a mode ends this match."));
-        }
-        var classic = new ButtonType("Classic Chess", ButtonData.OTHER);
-        var magic = new ButtonType("Elemental Chess", ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(classic, magic, ButtonType.CANCEL);
-        dialog.setResultConverter(button -> button == classic ? GameMode.CLASSIC : button == magic ? GameMode.MAGIC : null);
-        style(dialog);
-        dialog.showAndWait().ifPresent(this::startGame);
+        if (session.state().outcome() != Outcome.ONGOING) startGame(session.state().mode());
+    }
+
+    public void setNavigation(Runnable menu, Runnable settings) {
+        this.menu = menu;
+        this.settings = settings;
+    }
+
+    @FXML private void goToMenu() { menu.run(); }
+    @FXML private void goToSettings() { settings.run(); }
+
+    @FXML private void cancelAction() {
+        pendingConfirmation = null;
+        confirmationCard.setVisible(false);
+    }
+
+    @FXML private void confirmAction() {
+        var action = pendingConfirmation;
+        cancelAction();
+        if (action != null) action.run();
+    }
+
+    private void confirm(String heading, String description, String accept, Runnable action) {
+        var before = session.state();
+        confirmationTitle.setText(heading);
+        confirmationText.setText(description);
+        confirmAction.setText(accept);
+        pendingConfirmation = () -> {
+            if (session.state() == before && session.canInteract()) action.run();
+        };
+        confirmationCard.setVisible(true);
+        cancelAction.requestFocus();
     }
 
     public void startGame(GameMode mode) {
+        closePromotion();
+        cancelAction();
         board.resetBoardEffects();
         session.restart(mode);
         feedback = "";
@@ -189,22 +310,18 @@ public final class GameController {
     }
 
     public void dispose() {
+        closePromotion();
+        cancelAction();
         board.resetBoardEffects();
         resetStatusFade();
     }
 
     @FXML
     private void resign() {
-        if (!session.canInteract()) {
-            return;
-        }
-        ButtonType confirm = new ButtonType(language.text("Сдаться", "Resign"), ButtonData.OK_DONE);
-        var dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                language.text("Игрок, чей ход, сдаёт партию. Победа будет присуждена сопернику.", "The side to move resigns. The opponent wins."), confirm, ButtonType.CANCEL);
-        dialog.setTitle(language.text("Сдача партии", "Resignation"));
-        dialog.setHeaderText(language.text("Подтвердить сдачу партии?", "Resign this match?"));
-        style(dialog);
-        if (dialog.showAndWait().filter(confirm::equals).isPresent()) {
+        if (!session.canInteract()) return;
+        confirm(language.text("Сдаться?", "Resign this match?"),
+                language.text("Победа будет присуждена сопернику.", "The opponent wins."),
+                language.text("Сдаться", "Resign"), () -> {
             session.resign();
             feedback = "";
             var state = session.state();
@@ -216,7 +333,7 @@ public final class GameController {
                 }
             });
             animateStatus();
-        }
+        });
     }
 
     public boolean confirmDiscard(String title) {
@@ -238,6 +355,16 @@ public final class GameController {
 
     private void handleKey(KeyEvent event) {
         if (event.getCode() == KeyCode.ESCAPE) {
+            if (promotionPopup != null) {
+                promotionPopup.hide();
+                event.consume();
+                return;
+            }
+            if (pendingConfirmation != null) {
+                cancelAction();
+                event.consume();
+                return;
+            }
             session.cancelAbility();
             feedback = "";
             board.clearAnnotations();
@@ -245,7 +372,7 @@ public final class GameController {
             event.consume();
         } else if (event.getCode() == KeyCode.Q && !event.isAltDown() && !event.isShiftDown()
                 && !event.isControlDown() && !event.isMetaDown() && session.canInteract()
-                && session.state().mode() == GameMode.MAGIC) {
+                && session.state().mode() == GameMode.MAGIC && promotionPopup == null) {
             toggleAbility();
             event.consume();
         }
@@ -306,12 +433,17 @@ public final class GameController {
 
     @FXML
     private void offerDraw() {
-        var before = session.state();
-        session.offerDraw();
-        if (session.state() != before) {
-            appendDrawEvents(before, session.state());
-            refreshControls(false);
-        }
+        if (!session.canOfferDraw()) return;
+        confirm(language.text("Предложить ничью?", "Offer a draw?"),
+                language.text("Соперник получит предложение в свой ход.", "The opponent receives the offer on their turn."),
+                language.text("Предложить", "Offer"), () -> {
+                    var before = session.state();
+                    session.offerDraw();
+                    if (session.state() != before) {
+                        appendDrawEvents(before, session.state());
+                        refreshControls(false);
+                    }
+                });
     }
 
     @FXML
@@ -355,13 +487,8 @@ public final class GameController {
         }
     }
 
-    @FXML
-    private void changeHighlights() {
-        refreshBoard();
-    }
-
     private void selectSquare(Square square) {
-        if (!session.canInteract()) {
+        if (!session.canInteract() || promotionPopup != null) {
             return;
         }
         if (session.casting()) {
@@ -386,7 +513,7 @@ public final class GameController {
     }
 
     private boolean beginDrag(Square from) {
-        if (!session.selectForDrag(from)) {
+        if (promotionPopup != null || !session.selectForDrag(from)) {
             return false;
         }
         refreshBoard();
@@ -419,34 +546,82 @@ public final class GameController {
 
     private void choosePromotion(List<? extends Action> actions) {
         var before = session.state();
-        var dialog = new Dialog<Action>();
-        dialog.setTitle(language.text("Превращение пешки", "Pawn promotion"));
-        dialog.setHeaderText(language.text("Выберите фигуру", "Choose a piece"));
-        var choices = new LinkedHashMap<ButtonType, Action>();
-        var pane = dialog.getDialogPane();
         var side = before.position().activeColor();
+        Square destination = switch (actions.getFirst()) {
+            case Move move -> move.to();
+            case AbilityAction cast -> cast.target();
+        };
+        var cell = board.squareOnScreen(destination);
+        var footprint = board.boardOnScreen();
+        if (cell == null || footprint == null) {
+            session.cancelAbility();
+            board.returnHeldPiece();
+            refreshBoard();
+            return;
+        }
+
+        var popup = new Popup();
+        promotionPopup = popup;
+        popup.setAutoFix(true);
+        popup.setAutoHide(true);
+        popup.setHideOnEscape(true);
+        var strip = new HBox(3);
+        strip.setId("promotionChooser");
+        strip.getStyleClass().add("promotion-chooser");
+        strip.getStylesheets().setAll(GameController.class.getResource("/com/elementalchess/app/v4.css").toExternalForm());
+        double buttonSize = Math.max(33, cell.getWidth() * 0.86);
         for (Action action : actions) {
             Type promotion = switch (action) {
                 case Move move -> move.promotion().orElseThrow();
                 case AbilityAction cast -> cast.promotion().orElseThrow();
             };
-            var choice = new ButtonType(pieceName(promotion));
-            choices.put(choice, action);
-            pane.getButtonTypes().add(choice);
-            ((Button) pane.lookupButton(choice)).setGraphic(PieceSprites.icon(new Piece(promotion, side), 30));
+            var option = new Button();
+            option.setId("promote-" + promotion.name().toLowerCase(java.util.Locale.ROOT));
+            option.setAccessibleText(pieceName(promotion));
+            option.setTooltip(new Tooltip(pieceName(promotion)));
+            option.setGraphic(PieceSprites.icon(new Piece(promotion, side), buttonSize - 6));
+            option.setMinSize(buttonSize, buttonSize);
+            option.setPrefSize(buttonSize, buttonSize);
+            option.setOnAction(event -> {
+                closePromotion();
+                if (session.state() == before && session.canInteract()) play(action);
+            });
+            strip.getChildren().add(option);
         }
-        pane.getButtonTypes().add(new ButtonType(language.text("Отмена", "Cancel"), ButtonData.CANCEL_CLOSE));
-        dialog.setResultConverter(choices::get);
-        style(dialog);
-        var picked = dialog.showAndWait();
-        if (picked.isPresent() && session.state() == before) {
-            play(picked.orElseThrow());
-        } else {
+        strip.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() != KeyCode.LEFT && event.getCode() != KeyCode.RIGHT) return;
+            var children = strip.getChildren();
+            for (int index = 0; index < children.size(); index++) {
+                if (children.get(index).isFocused()) {
+                    int step = event.getCode() == KeyCode.RIGHT ? 1 : -1;
+                    children.get(Math.floorMod(index + step, children.size())).requestFocus();
+                    event.consume();
+                    break;
+                }
+            }
+        });
+        popup.getContent().add(strip);
+        popup.setOnHidden(event -> {
+            if (promotionPopup != popup) return;
+            promotionPopup = null;
             session.cancelAbility();
             feedback = "";
             board.returnHeldPiece();
             refreshBoard();
-        }
+        });
+        double width = buttonSize * actions.size() + (actions.size() - 1) * 3 + 10;
+        double x = Math.clamp(cell.getCenterX() - width / 2, footprint.getMinX(),
+                Math.max(footprint.getMinX(), footprint.getMaxX() - width));
+        double y = side == Color.WHITE ? cell.getMaxY() + 2 : cell.getMinY() - buttonSize - 12;
+        popup.show(board, x, Math.clamp(y, footprint.getMinY(),
+                Math.max(footprint.getMinY(), footprint.getMaxY() - buttonSize - 10)));
+        strip.getChildren().getFirst().requestFocus();
+    }
+
+    private void closePromotion() {
+        var popup = promotionPopup;
+        promotionPopup = null;
+        if (popup != null) popup.hide();
     }
 
     private void style(Dialog<?> dialog) {
@@ -457,6 +632,7 @@ public final class GameController {
     }
 
     private void play(Action action) {
+        cancelAction();
         var before = session.state();
         var result = session.submitAnimated(action);
         if (!result.accepted()) {
@@ -496,8 +672,9 @@ public final class GameController {
     private void refreshBoard(boolean animateMana) {
         var state = session.state();
         materialDisplay.show(state);
+        blackMaterial.show(state);
         Map<Square, Boolean> targets = new LinkedHashMap<>();
-        if (highlights.isSelected()) {
+        if (showLegalDots) {
             for (MoveOption option : session.selectedMoves()) {
                 targets.put(option.move().to(), option.capture());
             }
@@ -510,12 +687,15 @@ public final class GameController {
     private void refreshControls(boolean animateMana) {
         var state = session.state();
         boolean magic = state.mode() == GameMode.MAGIC;
+        visible(abilityColumn, magic);
         visible(manaPanel, magic);
+        visible(blackManaPanel, magic);
         visible(abilityPanel, magic);
-        visible(claimDraw, !magic);
-        claimDraw.setDisable(!session.canClaimCurrentDraw() && session.prospectiveDrawMoves().isEmpty());
-        gamePanel.pseudoClassStateChanged(PseudoClass.getPseudoClass("magical"), magic);
-        modeSubtitle.setText(language.text("Локальная партия · ", "Local match · ") + (magic ? language.text("Стихийные шахматы", "Elemental Chess") : language.text("Классические шахматы", "Classic Chess")));
+        boolean claimAvailable = !magic && (session.canClaimCurrentDraw() || !session.prospectiveDrawMoves().isEmpty());
+        claimDraw.setVisible(claimAvailable);
+        claimDraw.setDisable(!claimAvailable);
+        whiteBar.pseudoClassStateChanged(PseudoClass.getPseudoClass("active"), state.position().activeColor() == Color.WHITE);
+        blackBar.pseudoClassStateChanged(PseudoClass.getPseudoClass("active"), state.position().activeColor() == Color.BLACK);
         resignGame.setDisable(!session.canInteract());
         refreshDrawOffer(state);
         if (magic) {
@@ -545,6 +725,17 @@ public final class GameController {
         });
         score.setText(finished ? resultScore(state) : "");
         visible(score, finished);
+        resultOverlay.setVisible(finished && !session.animationInProgress());
+        if (finished) {
+            resultTitle.setText(winner.map(color -> color == Color.WHITE
+                    ? language.text("Победили белые", "White wins") : language.text("Победили чёрные", "Black wins"))
+                    .orElse(language.text("Ничья", "Draw")));
+            resultReason.setText(switch (outcome) {
+                case CHECKMATE -> language.text("Мат", "Checkmate");
+                case RESIGNATION -> language.text("Сдача партии", "Resignation");
+                default -> status.getText();
+            });
+        }
     }
 
     private void refreshDrawOffer(GameState state) {
@@ -580,6 +771,14 @@ public final class GameController {
         var selected = status.orElseThrow();
         var ability = selected.ability();
         abilityPiece.setText(pieceName(ability.pieceType()));
+        elementName.setText(switch (ability.pieceType()) {
+            case KING -> language.text("Свет", "Light");
+            case QUEEN -> language.text("Молния", "Lightning");
+            case ROOK -> language.text("Эфир", "Ether");
+            case BISHOP -> language.text("Лёд", "Ice");
+            case KNIGHT -> language.text("Воздух", "Air");
+            case PAWN -> language.text("Огонь", "Fire");
+        });
         abilityName.setText(language.ability(ability));
         abilityName.setTextFill(MagicVisuals.color(ability));
         MagicVisuals.drawSymbol(abilityGlyph, ability, session.state().position().activeColor());

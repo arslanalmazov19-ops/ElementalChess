@@ -7,11 +7,13 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.Image;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -29,12 +31,20 @@ final class Navigation {
     private GameController game;
 
     Navigation(Stage stage) {
+        this(stage, systemStore());
+    }
+
+    private static Preferences systemStore() {
         try {
-            store = Preferences.userNodeForPackage(Navigation.class).node("interface-v4");
-            settings = UiPreferences.load(store);
+            return Preferences.userNodeForPackage(Navigation.class).node("interface-v4");
         } catch (SecurityException exception) {
-            store = null;
+            return null;
         }
+    }
+
+    Navigation(Stage stage, Preferences store) {
+        this.store = store;
+        if (store != null) settings = UiPreferences.load(store);
         VisualAssets.loadFonts();
         scene = new Scene(new StackPane(), 1100, 760);
         scene.getStylesheets().add(Navigation.class.getResource("v4.css").toExternalForm());
@@ -78,17 +88,23 @@ final class Navigation {
 
     void showSettings() {
         var retained = game;
-        var match = retained == null ? null : (StackPane) scene.getRoot();
+        var match = retained == null ? null : (Backdrop) scene.getRoot();
         Runnable back = () -> {
             if (retained == null) showMenu();
             else {
                 retained.setPreferences(language(), settings.dots());
                 retained.setTheme(settings.theme());
-                match.setBackground(VisualAssets.cover(settings.theme().background()));
+                match.setImage(settings.theme().background());
                 scene.setRoot(match);
             }
         };
+        showSettingsForm(back, 0);
+    }
+
+    private void showSettingsForm(Runnable back, int tab) {
         var view = new SettingsView(settings, draft -> {
+            var tabs = (javafx.scene.control.TabPane) scene.lookup("#settingsTabs");
+            int selectedTab = tabs.getSelectionModel().getSelectedIndex();
             settings = draft;
             try {
                 if (store != null) draft.save(store);
@@ -98,9 +114,10 @@ final class Navigation {
                 notice.initOwner(scene.getWindow());
                 notice.show();
             }
-            back.run();
+            showSettingsForm(back, selectedTab);
         }, back);
         scene.setRoot(backdrop("menu/background.jpg", view.root(), 0.48));
+        view.selectTab(tab);
     }
 
     private void showGame(GameMode mode) {
@@ -108,6 +125,7 @@ final class Navigation {
             var loader = new FXMLLoader(Navigation.class.getResource("game.fxml"));
             Parent view = loader.load();
             game = loader.getController();
+            game.setNavigation(this::showMenu, this::showSettings);
             game.setTheme(settings.theme());
             game.setPreferences(language(), settings.dots());
             game.startGame(mode);
@@ -117,17 +135,45 @@ final class Navigation {
         }
     }
 
-    static StackPane backdrop(String image, Parent content, double opacity) {
+    static Backdrop backdrop(String image, Parent content, double opacity) {
         return backdrop(VisualAssets.image(image), content, opacity);
     }
 
-    static StackPane backdrop(javafx.scene.image.Image image, Parent content, double opacity) {
-        var shade = new Pane();
-        shade.setStyle("-fx-background-color: rgba(10, 8, 17, " + opacity + ");");
-        shade.setMouseTransparent(true);
-        var root = new StackPane(shade, content);
-        root.setBackground(VisualAssets.cover(image));
-        return root;
+    static Backdrop backdrop(Image image, Parent content, double opacity) {
+        return new Backdrop(image, content, opacity);
+    }
+
+    private static final class Backdrop extends StackPane {
+        private final ImageView scenery = new ImageView();
+
+        Backdrop(Image image, Parent content, double opacity) {
+            var shade = new Pane();
+            shade.setStyle("-fx-background-color: rgba(10, 8, 17, " + opacity + ");");
+            shade.setMouseTransparent(true);
+            scenery.setMouseTransparent(true);
+            scenery.setManaged(false);
+            scenery.setSmooth(true);
+            getChildren().addAll(scenery, shade, content);
+            setImage(image);
+        }
+
+        void setImage(Image image) {
+            scenery.setImage(image);
+            requestLayout();
+        }
+
+        @Override protected void layoutChildren() {
+            super.layoutChildren();
+            double width = getWidth(), height = getHeight();
+            if (width <= 0 || height <= 0) return;
+            var image = scenery.getImage();
+            double scale = Math.max(width / image.getWidth(), height / image.getHeight());
+            double cropWidth = width / scale, cropHeight = height / scale;
+            scenery.setViewport(new Rectangle2D((image.getWidth() - cropWidth) / 2,
+                    (image.getHeight() - cropHeight) / 2, cropWidth, cropHeight));
+            scenery.setFitWidth(width);
+            scenery.setFitHeight(height);
+        }
     }
 
     static Button menuButton(String id, String name, Runnable action) {

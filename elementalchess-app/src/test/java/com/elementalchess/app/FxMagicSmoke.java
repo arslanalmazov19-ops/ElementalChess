@@ -141,7 +141,7 @@ public final class FxMagicSmoke {
         });
         shot(screenshots.resolve("minimum-window.png"));
         fx(() -> {
-            dialog(() -> button("newGame").fire(), "Elemental Chess");
+            controller.startGame(GameMode.MAGIC);
             require(scene.lookup("#manaPanel").isVisible(), "magic mode at minimum size");
             scene.getRoot().layout();
             assertOpeningSprites();
@@ -149,7 +149,7 @@ public final class FxMagicSmoke {
         });
         shot(screenshots.resolve("minimum-window-elemental.png"));
         fx(() -> {
-            dialog(() -> button("newGame").fire(), "Classic Chess");
+            controller.startGame(GameMode.CLASSIC);
             // Keep the existing interaction and timing scenarios at their standard test viewport.
             stage.setWidth(1280 + frameInsets.getX());
             stage.setHeight(720 + frameInsets.getY());
@@ -379,7 +379,7 @@ public final class FxMagicSmoke {
     private void playFullGame(Path screenshots) throws Exception {
         fx(() -> {
             require(!scene.lookup("#manaPanel").isVisible(), "classic UI hides mana");
-            dialog(() -> button("newGame").fire(), "Elemental Chess");
+            controller.startGame(GameMode.MAGIC);
             require(scene.lookup("#whiteMana").getAccessibleText().contains("2 / 6"), "initial mana display");
             require(scene.lookup("#blackMana").getAccessibleText().contains("2 / 6"), "black initial mana display");
             key(KeyCode.Q);
@@ -389,7 +389,7 @@ public final class FxMagicSmoke {
         for (Turn turn : TURNS) {
             var start = fx(() -> {
                 long beforeDispatch = System.nanoTime();
-                int size = history().getItems().size();
+                int size = session.state().history().size();
                 if (turn.ability() == null) {
                     if (turn.from().equals("h2")) drag(turn.from(), turn.to());
                     else { click(turn.from()); click(turn.to()); }
@@ -403,7 +403,7 @@ public final class FxMagicSmoke {
                         click(turn.firstLanding());
                         key(KeyCode.ESCAPE);
                         require(session.firstLanding().isEmpty() && !session.casting()
-                                && history().getItems().size() == size, "cancel after first landing");
+                                && session.state().history().size() == size, "cancel after first landing");
                     }
                     if (turn.ability() == FIRE_DASH) {
                         button("castAbility").fire();
@@ -423,7 +423,7 @@ public final class FxMagicSmoke {
                         require(label("abilityStatus").getText().contains("сходить слоном")
                                 && button("stayAbility").isVisible(), "Ice Freeze follow-up choices");
                         key(KeyCode.ESCAPE);
-                        require(!session.casting() && history().getItems().size() == size, "cancel Ice Freeze follow-up");
+                        require(!session.casting() && session.state().history().size() == size, "cancel Ice Freeze follow-up");
                         key(KeyCode.Q);
                         click(turn.to());
                     }
@@ -434,11 +434,11 @@ public final class FxMagicSmoke {
             var timing = fx(() -> {
                 long now = System.nanoTime();
                 if (turn.ability() != null) click(turn.finalCell());
-                require(history().getItems().size() == start.historySize() + 1, "committed " + turn);
+                require(session.state().history().size() == start.historySize() + 1, "committed " + turn);
                 require(button("resignGame").isDisabled(), "input lock " + turn);
                 if (turn.ability() == FIRE_DASH) {
                     click("e7"); click("e5");
-                    require(history().getItems().size() == start.historySize() + 1, "blocked extra input");
+                    require(session.state().history().size() == start.historySize() + 1, "blocked extra input");
                     require(scene.lookup("#whiteMana").getAccessibleText().contains("0 / 6"), "paid mana display");
                     require(board.getAccessibleText().contains("e4 — перезарядка 3"), "cooldown display");
                 }
@@ -487,11 +487,12 @@ public final class FxMagicSmoke {
             }
         }
         fx(() -> {
-            require(history().getItems().size() == TURNS.size(), "full history");
+            require(session.state().history().size() == TURNS.size()
+                    && history().getItems().size() == (TURNS.size() + 1) / 2, "full history in paired columns");
             var before = session.state();
-            dialog(() -> button("resignGame").fire(), null);
+            button("resignGame").fire(); button("cancelAction").fire();
             require(session.state() == before, "cancel resignation");
-            dialog(() -> button("resignGame").fire(), "Сдаться");
+            button("resignGame").fire(); button("confirmAction").fire();
             require(label("score").getText().equals("1–0") && button("resignGame").isDisabled(), "resigned outcome");
             require(label("status").getText().contains("Сдача партии"), "resigned text");
             return null;
@@ -502,14 +503,25 @@ public final class FxMagicSmoke {
     }
 
     private void mutualDraw(Path screenshots) throws Exception {
+        fx(() -> {
+            stage.setWidth(826 + stage.getWidth() - scene.getWidth());
+            stage.setHeight(630 + stage.getHeight() - scene.getHeight());
+            return null;
+        });
+        long resizeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (fx(() -> Math.abs(scene.getWidth() - 826) > 1 || Math.abs(scene.getHeight() - 630) > 1)) {
+            require(System.nanoTime() < resizeDeadline, "the standard viewport reaches 826 × 630");
+            Thread.sleep(12);
+        }
+        Thread.sleep(100);
         var before = fx(() -> {
-            dialog(() -> button("newGame").fire(), "Classic Chess");
+            controller.startGame(GameMode.CLASSIC);
             scene.getRoot().applyCss();
             scene.getRoot().layout();
             require(!scene.lookup("#drawOfferCard").isVisible(), "clean draw offer card");
             var initial = session.state();
             var size = chessboardBounds();
-            button("offerDraw").fire();
+            sendDrawOffer();
             require(session.state().readyPosition() == initial.readyPosition()
                     && button("offerDraw").isDisabled(), "offer is free and cannot be duplicated");
             require(!scene.lookup("#drawOfferCard").isVisible(), "offer waits for opponent turn");
@@ -532,7 +544,7 @@ public final class FxMagicSmoke {
         });
         awaitUnlocked();
         fx(() -> {
-            button("offerDraw").fire(); click("g1"); click("f3");
+            sendDrawOffer(); click("g1"); click("f3");
             return null;
         });
         awaitUnlocked();
@@ -551,7 +563,7 @@ public final class FxMagicSmoke {
         });
         awaitUnlocked();
         fx(() -> {
-            button("offerDraw").fire(); click("a7"); click("a6");
+            sendDrawOffer(); click("a7"); click("a6");
             return null;
         });
         awaitUnlocked();
@@ -563,8 +575,11 @@ public final class FxMagicSmoke {
                     "mutual draw result");
             require(history().getItems().getLast().toString().contains("по взаимному согласию"), "mutual draw history");
             require(!scene.lookup("#drawOfferCard").isVisible(), "end removes offer card");
+            require(before.equals(chessboardBounds()), "result changed board from " + before + " to " + chessboardBounds());
+            require(scene.lookup("#resultOverlay").isVisible(), "game-over actions appear");
             return null;
         });
+        shot(screenshots.resolve("mutual-result.png"));
         System.out.println("Mutual draw card, no board resize, automatic decline, explicit decline and acceptance passed.");
     }
 
@@ -578,13 +593,13 @@ public final class FxMagicSmoke {
         var timing = fx(() -> {
             loadFixture(thaw);
             click("e2"); key(KeyCode.Q);
-            require(button("stayAbility").isVisible() && label("abilityName").getText().equals("Self Thaw"), "thaw choices");
+            require(button("stayAbility").isVisible() && label("abilityName").getText().equals("Самооттаивание"), "thaw choices");
             key(KeyCode.ESCAPE);
             require(session.state() == thaw, "cancel thaw");
             key(KeyCode.Q);
             long dispatched = System.nanoTime();
             button("stayAbility").fire();
-            require(history().getItems().getLast().toString().contains("Self Thaw e2 · на месте"), "stationary thaw history");
+            require(history().getItems().getLast().toString().contains("Самооттаивание e2 · на месте"), "stationary thaw history");
             require(session.state().readyPosition().magic().effects().isEmpty(), "thaw consumes shield and own ice");
             return observeTiming(dispatched);
         });
@@ -603,7 +618,7 @@ public final class FxMagicSmoke {
             require(session.state() == before, "cancel staged ice");
             key(KeyCode.Q); click("f4");
             button("stayAbility").fire();
-            require(history().getItems().getLast().toString().contains("Ice Freeze c1→f4 · на месте"), "stationary ice history");
+            require(history().getItems().getLast().toString().contains("Ледяная заморозка c1→f4 · на месте"), "stationary ice history");
             require(!board.getAccessibleText().contains("c1 — щит"), "casting consumed shield");
             stage.setWidth(660);
             stage.setHeight(530);
@@ -619,9 +634,9 @@ public final class FxMagicSmoke {
         fx(() -> {
             loadFixture(thaw);
             click("e2"); key(KeyCode.Q); click("e4");
-            require(history().getItems().getLast().toString().contains("Self Thaw e2→e4"), "moving thaw history");
+            require(history().getItems().getLast().toString().contains("Самооттаивание e2→e4"), "moving thaw history");
             require(timeline("movement") != null, "movement active before restart");
-            dialog(() -> button("newGame").fire(), "Classic Chess");
+            controller.startGame(GameMode.CLASSIC);
             require(timeline("movement") == null && timeline("residual") == null, "restart cancels running effects");
             require(!button("resignGame").isDisabled() && button("claimDraw").isDisabled(), "fresh classic controls");
             return null;
@@ -781,7 +796,7 @@ public final class FxMagicSmoke {
     }
 
     private void promotion(Path screenshots) throws Exception {
-        fx(() -> { dialog(() -> button("newGame").fire(), "Elemental Chess"); return null; });
+        fx(() -> { controller.startGame(GameMode.MAGIC); return null; });
         for (String move : List.of("a2a4", "a7a6", "a4a5", "b7b6", "a5b6", "b8c6")) {
             fx(() -> { click(move.substring(0, 2)); click(move.substring(2)); return null; });
             awaitUnlocked();
@@ -789,17 +804,17 @@ public final class FxMagicSmoke {
         fx(() -> {
             var before = session.state();
             click("b6"); key(KeyCode.Q);
-            dialog(() -> click("b8"), null);
+            promotion(() -> click("b8"), null, () -> { });
             require(session.state() == before && !session.casting(), "cancel Fire Dash promotion");
             key(KeyCode.Q);
-            dialog(() -> click("b8"), "Конь");
+            promotion(() -> click("b8"), "Конь", () -> { });
             require(session.state().position().pieceAt(at("b8")).orElseThrow().type() == KNIGHT, "Fire Dash promotion");
             return null;
         });
         awaitUnlocked();
         shot(screenshots.resolve("fire-dash-promotion.png"));
         fx(() -> {
-            dialog(() -> button("newGame").fire(), "Classic Chess");
+            controller.startGame(GameMode.CLASSIC);
             require(history().getItems().isEmpty() && !scene.lookup("#manaPanel").isVisible(), "mode and history reset");
             return null;
         });
@@ -875,7 +890,7 @@ public final class FxMagicSmoke {
                 click(from);
                 require(session.state() == state, "invalid benchmark click leaves state unchanged");
             } else if (action instanceof Move move && move.promotion().isPresent()) {
-                dialog(() -> click(to), "Ферзь", () -> start[0] = System.nanoTime());
+                promotion(() -> click(to), "Ферзь", () -> start[0] = System.nanoTime());
                 require(session.state() != state, "benchmark promotion accepted");
             } else {
                 if (ability != null && session.stayAction().filter(ability::equals).isPresent()) {
@@ -902,6 +917,45 @@ public final class FxMagicSmoke {
         refresh.invoke(controller, false);
     }
 
+    private void sendDrawOffer() {
+        var before = session.state();
+        var size = chessboardBounds();
+        button("offerDraw").fire();
+        require(session.state() == before && scene.lookup("#confirmationCard").isVisible(), "local draw confirmation");
+        require(size.equals(chessboardBounds()), "draw confirmation leaves the board stationary");
+        button("confirmAction").fire();
+    }
+
+    private void promotion(Runnable open, String choice, Runnable beforeConfirm) {
+        var before = session.state();
+        var size = chessboardBounds();
+        open.run();
+        var popup = Window.getWindows().stream()
+                .filter(window -> window.isShowing() && window != stage)
+                .filter(window -> window.getScene().lookup("#promotionChooser") != null)
+                .findFirst().orElseThrow();
+        require(session.state() == before && size.equals(chessboardBounds()), "promotion preview preserves the board");
+        var strip = (javafx.scene.layout.HBox) popup.getScene().lookup("#promotionChooser");
+        require(strip.getChildren().size() == 4, "four compact promotion choices");
+        for (var node : strip.getChildren()) {
+            var button = (Button) node;
+            var type = Piece.Type.valueOf(button.getId().substring(8).toUpperCase(Locale.ROOT));
+            var icon = (ImageView) button.getGraphic();
+            require(icon.getImage() == PieceSprites.imageFor(new Piece(type, before.position().activeColor())),
+                    "promotion uses the approved sprite");
+        }
+        if (choice == null) {
+            Event.fireEvent(strip, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
+                    false, false, false, false));
+            if (popup.isShowing()) popup.hide();
+        } else {
+            var option = strip.getChildren().stream().map(Button.class::cast)
+                    .filter(button -> choice.equals(button.getAccessibleText())).findFirst().orElseThrow();
+            beforeConfirm.run();
+            option.fire();
+        }
+    }
+
     private void dialog(Runnable open, String choice) {
         dialog(open, choice, () -> { });
     }
@@ -916,17 +970,6 @@ public final class FxMagicSmoke {
                 var type = pane.getButtonTypes().stream()
                         .filter(item -> choice == null ? item.getButtonData().isCancelButton() : choice.equals(item.getText()))
                         .findFirst().orElseThrow();
-                if (pane.getHeaderText() != null && pane.getHeaderText().equals("Выберите фигуру")) {
-                    var side = session.state().position().activeColor();
-                    var types = Map.of("Ферзь", QUEEN, "Ладья", ROOK, "Слон", BISHOP, "Конь", KNIGHT);
-                    require(pane.getButtonTypes().size() == types.size() + 1, "four promotion options and cancel");
-                    for (var option : pane.getButtonTypes()) {
-                        if (option.getButtonData().isCancelButton()) continue;
-                        var icon = (ImageView) ((Button) pane.lookupButton(option)).getGraphic();
-                        require(icon.getImage() == PieceSprites.icon(new Piece(types.get(option.getText()), side), 30).getImage(),
-                                "promotion option sprite " + option.getText());
-                    }
-                }
                 beforeConfirm.run();
                 ((Button) pane.lookupButton(type)).fire();
             } catch (RuntimeException | AssertionError failure) {

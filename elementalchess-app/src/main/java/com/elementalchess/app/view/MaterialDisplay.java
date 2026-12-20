@@ -23,6 +23,7 @@ public final class MaterialDisplay extends Canvas {
     private static final javafx.scene.paint.Color ACCENT = javafx.scene.paint.Color.web("#9FD6B9");
     private MaterialSummary summary;
     private Language language = Language.RU;
+    private Color player;
 
     public MaterialDisplay() {
         super(150, 36);
@@ -35,9 +36,18 @@ public final class MaterialDisplay extends Canvas {
         summary = data;
         var g = getGraphicsContext2D();
         g.clearRect(0, 0, getWidth(), getHeight());
-        String white = drawRow(g, language.side(Color.WHITE), Color.BLACK, data.white(), 0);
-        String black = drawRow(g, language.side(Color.BLACK), Color.WHITE, data.black(), 18);
+        String white = drawRow(g, language.side(Color.WHITE), Color.BLACK, data.white(),
+                player == Color.BLACK ? -30 : 0);
+        String black = drawRow(g, language.side(Color.BLACK), Color.WHITE, data.black(),
+                player == Color.BLACK ? 0 : player == Color.WHITE ? -30 : 18);
         setAccessibleText(language.text("Взятые фигуры. ", "Captured pieces. ") + white + ". " + black + ".");
+    }
+
+    public void setPlayer(Color color) {
+        player = color;
+        setWidth(110);
+        setHeight(18);
+        summary = null;
     }
 
     public void setLanguage(Language language) {
@@ -49,8 +59,8 @@ public final class MaterialDisplay extends Canvas {
         g.setTextAlign(TextAlignment.LEFT);
         g.setFont(LABEL);
         g.setFill(TEXT);
-        g.fillText(side, 0, y + 12);
-        int x = 37;
+        if (player == null) g.fillText(side, 0, y + 12);
+        int x = player == null ? 37 : 1;
         var descriptions = new ArrayList<String>();
         for (Type type : ORDER) {
             int count = data.captures().getOrDefault(type, 0);
@@ -74,7 +84,7 @@ public final class MaterialDisplay extends Canvas {
             g.setTextAlign(TextAlignment.RIGHT);
             g.setFont(LABEL);
             g.setFill(ACCENT);
-            g.fillText(advantage, 149, y + 12);
+            g.fillText(advantage, getWidth() - 1, y + 12);
         }
         return side + " — " + (descriptions.isEmpty() ? language.text("без взятий", "no captures") : String.join(", ", descriptions))
                 + (advantage.isEmpty() ? "" : language.text(", преимущество ", ", advantage ") + advantage);

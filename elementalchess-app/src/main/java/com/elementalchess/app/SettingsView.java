@@ -33,6 +33,7 @@ final class SettingsView {
     private final EnumMap<Theme, ToggleButton> cards = new EnumMap<>(Theme.class);
     private final ToggleGroup selection = new ToggleGroup();
     private final VBox panel;
+    private final TabPane tabs;
     private final Canvas sample = new Canvas(196, 134);
 
     SettingsView(UiPreferences initial, Consumer<UiPreferences> apply, Runnable back) {
@@ -77,7 +78,7 @@ final class SettingsView {
         var scroll = new ScrollPane(tiles);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        var tabs = new TabPane(new Tab(locale.text("Общие", "General"), general),
+        tabs = new TabPane(new Tab(locale.text("Общие", "General"), general),
                 new Tab(locale.text("Темы", "Themes"), scroll));
         tabs.setId("settingsTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -109,6 +110,10 @@ final class SettingsView {
     }
 
     Parent root() { return panel; }
+
+    void selectTab(int index) {
+        tabs.getSelectionModel().select(index);
+    }
 
     private Theme theme() {
         return (Theme) selection.getSelectedToggle().getUserData();
