@@ -191,6 +191,10 @@ class RandomMagicGameTest {
                 expected.put(id, turns);
             }
         }
+        if (record.movement().flatMap(Move::promotion).isPresent()) {
+            PieceId pawn = prior.pieceIdAt(record.origin()).orElseThrow();
+            expected.merge(pawn, 1, Math::max);
+        }
         assertEquals(expected, after.readyPosition().magic().cooldowns());
         assertEquals(before.position().pieces().size() - (record.capture().isPresent() ? 1 : 0), pieces.size());
         int quiet = record.capture().isPresent() || (record.movement().isPresent() && record.piece().type() == Type.PAWN)
