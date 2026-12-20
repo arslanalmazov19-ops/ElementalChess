@@ -38,6 +38,13 @@ public record MagicState(Mana mana, Map<PieceId, Integer> cooldowns, Set<Effect>
         return cooldowns.getOrDefault(id, 0);
     }
 
+    public MagicState afterPromotion(PieceId id) {
+        if (cooldown(id) >= 1) return this;
+        var updated = new HashMap<>(cooldowns);
+        updated.put(id, 1);
+        return new MagicState(mana, updated, effects);
+    }
+
     public boolean affects(Kind kind, PieceId id) {
         return effects.stream().anyMatch(effect -> effect.kind() == kind
                 && effect.target() instanceof PieceTarget target && target.id().equals(id));

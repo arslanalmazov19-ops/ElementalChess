@@ -220,8 +220,16 @@ public final class TurnTransition {
                 played.castling(), Optional.of(mover), ability, played.impact());
         // Board relocation already checked king safety with these walls. Captures only remove piece effects.
         MagicState committed = staged;
+        boolean promoted = regenerate && played.movement().flatMap(Move::promotion).isPresent();
         return advanceTurn(before, candidate.position(), updatedIds, committed, walls, regenerate)
-                .map(next -> recorded(next, identified, committed));
+                .map(next -> {
+                    if (promoted) {
+                        // Apply the minimum after the normal outgoing cooldown tick.
+                        next = new ReadyPosition(next.board(), next.pieceIds(), next.enPassantPawn(),
+                                next.magic().afterPromotion(mover), next.halfTurn());
+                    }
+                    return recorded(next, identified, committed);
+                });
     }
 
     private static Result recorded(ReadyPosition next, MoveRecord record, MagicState staged) {
