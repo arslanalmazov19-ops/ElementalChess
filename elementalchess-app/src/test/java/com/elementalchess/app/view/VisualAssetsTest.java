@@ -18,6 +18,18 @@ class VisualAssetsTest {
                 Arrays.stream(VisualAssets.Theme.values()).map(VisualAssets.Theme::id).collect(Collectors.toSet()));
         assertNotNull(VisualAssets.class.getResource("/com/elementalchess/app/assets/fonts/OFL.txt"));
         assertThrows(IllegalStateException.class, () -> VisualAssets.image("nonexistent.png"));
+        assertNotNull(VisualAssets.class.getResource("/com/elementalchess/app/assets/fonts/CormorantGaramond_400Regular.ttf"));
+        assertNotNull(VisualAssets.class.getResource("/com/elementalchess/app/assets/fonts/CormorantGaramond_700Bold.ttf"));
+    }
+
+    @Test
+    void suppliesSeparateTransparentStatusLayers() {
+        for (String file : Set.of("shield-back", "shield-front", "ice-glow", "frost", "stun-glow", "stun-front")) {
+            var image = VisualAssets.image("effects/" + file + ".png");
+            assertEquals(256, image.getWidth(), file);
+            assertEquals(256, image.getHeight(), file);
+            assertEquals(0, image.getPixelReader().getArgb(0, 0) >>> 24, file);
+        }
     }
 
     @ParameterizedTest

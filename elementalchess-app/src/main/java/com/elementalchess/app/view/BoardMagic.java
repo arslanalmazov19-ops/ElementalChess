@@ -117,44 +117,49 @@ record BoardMagic(Set<Square> walls, Map<Square, Mark> pieces) {
         g.restore();
     }
 
-    static void effect(GraphicsContext g, Kind kind, int x, int y, int size, double opacity) {
+    static void loadLayers() {
+        Layers.load();
+    }
+
+    private static final class Layers {
+        static final javafx.scene.image.Image SHIELD_BACK = VisualAssets.image("effects/shield-back.png");
+        static final javafx.scene.image.Image SHIELD_FRONT = VisualAssets.image("effects/shield-front.png");
+        static final javafx.scene.image.Image FROST = VisualAssets.image("effects/frost.png");
+        static final javafx.scene.image.Image ICE_GLOW = VisualAssets.image("effects/ice-glow.png");
+        static final javafx.scene.image.Image STUN_GLOW = VisualAssets.image("effects/stun-glow.png");
+        static final javafx.scene.image.Image STUN_FRONT = VisualAssets.image("effects/stun-front.png");
+        static void load() { }
+    }
+
+    static void effectBehind(GraphicsContext g, Kind kind, int x, int y, int size, double opacity) {
+        var image = switch (kind) {
+            case SHIELD -> Layers.SHIELD_BACK;
+            case FREEZE -> Layers.ICE_GLOW;
+            case STUN -> Layers.STUN_GLOW;
+            case STONE_WALL -> null;
+        };
+        if (image == null || opacity <= 0) return;
         g.save();
         g.setGlobalAlpha(opacity);
-        int unit = Math.max(2, size / 18);
-        switch (kind) {
-            case STONE_WALL -> wall(g, x, y, size, 1);
-            case FREEZE -> {
-                var ice = MagicVisuals.color(Ability.ICE_FREEZE);
-                g.setFill(ice.deriveColor(0, 1, 1, 0.20));
-                g.fillRect(x + 4 * unit, y + 4 * unit, size - 8 * unit, size - 8 * unit);
-                ElementalEffects.iceCrystals(g, x, y, size);
-            }
-            case SHIELD -> {
-                g.setStroke(MagicVisuals.color(Ability.ROYAL_SHIELD).deriveColor(0, 1, 1, 0.56));
-                g.setLineWidth(1);
-                g.strokePolygon(new double[]{x + size / 2.0, x + size - 3, x + size - 5, x + size / 2.0, x + 5, x + 3},
-                        new double[]{y + 3, y + 9, y + size - 12, y + size - 3, y + size - 12, y + 9}, 6);
-                g.setFill(MagicVisuals.color(Ability.ROYAL_SHIELD));
-                int edge = 2 * unit;
-                for (int horizontal : new int[]{x + edge, x + size - edge - unit}) {
-                    for (int vertical : new int[]{y + edge, y + size - edge - unit}) {
-                        g.fillRect(horizontal, vertical, unit, unit);
-                        g.fillRect(horizontal == x + edge ? horizontal + unit : horizontal - unit,
-                                vertical, unit, unit);
-                        g.fillRect(horizontal, vertical == y + edge ? vertical + unit : vertical - unit, unit, unit);
-                    }
-                }
-            }
-            case STUN -> {
-                g.setFill(Color.web("#23262D"));
-                g.fillRect(x + 2, y + 2, 5 * unit, 4 * unit);
-                g.setFill(Color.web("#FFCF79"));
-                g.fillRect(x + 2 + 2 * unit, y + 2, unit, unit);
-                g.fillRect(x + 2 + unit, y + 2 + unit, 3 * unit, unit);
-                g.fillRect(x + 2 + 2 * unit, y + 2 + 2 * unit, unit, unit);
-                g.fillRect(x + 2 + 3 * unit, y + 2 + 3 * unit, unit, unit);
-            }
+        g.drawImage(image, x, y, size, size);
+        g.restore();
+    }
+
+    static void effect(GraphicsContext g, Kind kind, int x, int y, int size, double opacity) {
+        if (opacity <= 0) return;
+        if (kind == Kind.STONE_WALL) {
+            wall(g, x, y, size, opacity);
+            return;
         }
+        var image = switch (kind) {
+            case SHIELD -> Layers.SHIELD_FRONT;
+            case FREEZE -> Layers.FROST;
+            case STUN -> Layers.STUN_FRONT;
+            case STONE_WALL -> throw new IllegalStateException("Wall uses terrain rendering");
+        };
+        g.save();
+        g.setGlobalAlpha(opacity);
+        g.drawImage(image, x, y, size, size);
         g.restore();
     }
 
@@ -211,7 +216,7 @@ record BoardMagic(Set<Square> walls, Map<Square, Mark> pieces) {
         g.setFill(switch (kind) {
             case SHIELD -> ElementalEffects.GOLD;
             case FREEZE -> ElementalEffects.FROST;
-            case STUN -> Color.web("#F2AB94");
+            case STUN -> Color.web("#D7A7FF");
             case STONE_WALL -> ElementalEffects.ETHER;
         });
         g.setFont(Font.font("Monospaced", badge - 1));

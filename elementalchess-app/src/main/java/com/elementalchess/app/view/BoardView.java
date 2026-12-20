@@ -4,6 +4,7 @@ import com.elementalchess.app.Language;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.Effect.Kind;
+import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.Move;
 import com.elementalchess.engine.model.MoveRecord;
 import com.elementalchess.engine.model.MoveRecord.Capture;
@@ -70,6 +71,8 @@ public final class BoardView extends Region {
     private Move previous;
     private MoveRecord lastRecord;
     private BoardMagic magic = BoardMagic.EMPTY;
+    private PromotionMotion promotionMotion;
+    private double promotionProgress = -1;
     private Ability targetingAbility;
     private Set<Square> magicTargets = Set.of();
     private Square firstLanding;
@@ -119,6 +122,10 @@ public final class BoardView extends Region {
     static double frameWidth(double width, double height) {
         int cell = cellSize(width, height);
         return SIZE * cell + 2 * Math.min(24, cell * 0.30);
+    }
+
+    static int canvasExtent(double width, double height) {
+        return SIZE * cellSize(width, height) + 2 * GUTTER;
     }
 
     public Bounds squareOnScreen(Square square) {
@@ -243,6 +250,7 @@ public final class BoardView extends Region {
         lastRecord = history.isEmpty() ? null : history.getLast();
         previous = lastRecord == null ? null : lastRecord.movement().orElse(null);
         magic = BoardMagic.from(state);
+        if (state.mode() == GameMode.MAGIC) BoardMagic.loadLayers();
         String effects = magic.accessibleDescription(language);
         setAccessibleText(language.text("Шахматная доска. Белые фигуры снизу.", "Chessboard. White is at the bottom.")
                 + (effects.isEmpty() ? "" : " " + effects + "."));
@@ -256,6 +264,12 @@ public final class BoardView extends Region {
 
     public void animateAction(GameState before, GameState after, MoveRecord played, Runnable finished) {
         finishMovement();
+        if (after.mode() == GameMode.MAGIC && played.movement().isPresent()) {
+            var move = played.move();
+            move.promotion().ifPresent(type -> promotionMotion = new PromotionMotion(move.to(), played.piece(),
+                    new Piece(type, played.piece().color()),
+                    played.abilityAction().filter(action -> action.ability() == Ability.FIRE_DASH).isPresent()));
+        }
         expired = BoardMagic.expired(before, after);
         actionFinished = finished;
         if (played.abilityAction().isPresent() || played.impact().isPresent()) {
@@ -336,10 +350,24 @@ public final class BoardView extends Region {
 
     private void startAnimation(Duration duration, Interpolator easing) {
         travel = 0;
-        movement = timeline(duration, easing, fraction -> {
-            travel = fraction;
-            repaint();
-        }, this::completeMovement);
+        promotionProgress = -1;
+        if (promotionMotion == null) {
+            movement = timeline(duration, easing, fraction -> {
+                travel = fraction;
+                repaint();
+            }, this::completeMovement);
+        } else {
+            double moveMs = duration.toMillis();
+            double transformationStart = promotionMotion.fireDash() ? moveMs * 0.76 : moveMs;
+            double transformationMs = 270;
+            double total = transformationStart + transformationMs;
+            movement = timeline(Duration.millis(total), Interpolator.LINEAR, fraction -> {
+                double elapsed = fraction * total;
+                travel = easing.interpolate(0.0, 1.0, Math.min(1, elapsed / moveMs));
+                promotionProgress = (elapsed - transformationStart) / transformationMs;
+                repaint();
+            }, this::completeMovement);
+        }
         movement.play();
         repaint();
     }
@@ -353,6 +381,8 @@ public final class BoardView extends Region {
     }
 
     private void finishMovement() {
+        promotionMotion = null;
+        promotionProgress = -1;
         if (movement != null) {
             movement.stop();
             movement = null;
@@ -453,13 +483,22 @@ public final class BoardView extends Region {
         if (position != null) {
             position.pieces().forEach((location, piece) -> {
                 if (!hidden(location)) {
-                    PieceSprites.drawOnBoard(graphics, piece, squareX(location, square), squareY(location, square),
+                    int x = squareX(location, square);
+                    int y = squareY(location, square);
+                    var mark = magic.pieces().get(location);
+                    if (mark != null) {
+                        for (Kind kind : mark.effects()) {
+                            BoardMagic.effectBehind(graphics, kind, x, y, square, statusOpacity(kind, location));
+                        }
+                    }
+                    PieceSprites.drawOnBoard(graphics, piece, x, y,
                             square, lightSquare(location.file(), SIZE - 1 - location.rank()));
                 }
             });
         }
         drawMotion(graphics);
         drawMagic(graphics, square);
+        drawPromotion(graphics, square);
         drawTargets(graphics, square);
         drawMagicTargets(graphics, square);
         for (var arrow : annotations.arrows()) {
@@ -500,6 +539,7 @@ public final class BoardView extends Region {
             drawPieceAt(graphics, capture.piece(), canvasPoint(boardCenter(capture.square())));
             graphics.setGlobalAlpha(1);
         });
+        if (promotionProgress >= 0) return;
         for (Slide slide : motion.slides()) {
             Point2D destination = boardCenter(slide.to());
             Point2D middle = slide.from().add(destination.subtract(slide.from()).multiply(travel));
@@ -523,14 +563,7 @@ public final class BoardView extends Region {
                 int position = 0;
                 for (var kind : List.of(Kind.SHIELD, Kind.FREEZE, Kind.STUN)) {
                     if (!mark.effects().contains(kind)) continue;
-                    double opacity = 0.88;
-                    if (cast != null && cast.target().equals(location)) {
-                        if (kind == Kind.FREEZE && cast.ability() == Ability.ICE_FREEZE) {
-                            opacity *= ElementalEffects.phase(travel, 0.43, 0.68);
-                        } else if (kind == Kind.SHIELD && cast.ability() == Ability.ROYAL_SHIELD) {
-                            opacity *= ElementalEffects.phase(travel, 0.17, 0.76);
-                        }
-                    }
+                    double opacity = statusOpacity(kind, location);
                     if (opacity > 0) {
                         BoardMagic.effect(graphics, kind, x, y, square, opacity);
                         if (opacity >= 0.55) {
@@ -612,6 +645,8 @@ public final class BoardView extends Region {
                 BoardMagic.burst(graphics, to, square, color, (travel - 0.38) * 1.5);
                 BoardMagic.wave(graphics, from, square, color, travel * 2);
                 BoardMagic.wave(graphics, to, square, color, (travel - 0.45) * 1.8);
+                ElementalEffects.lightning(graphics, departure ? from : to, square,
+                        departure ? 1 - travel * 2 : 2 - travel * 2, color);
             }
             case PIERCING_STRIKE -> {
                 double advance = ElementalEffects.phase(travel, 0.18, 0.78);
@@ -666,8 +701,9 @@ public final class BoardView extends Region {
             ElementalEffects.fragments(graphics, feet, square, MagicVisuals.color(Ability.FIRE_DASH),
                     (travel - 0.55) / 0.55, true);
         }
-        if (magicMotion.movement().isPresent()) {
-            var piece = movement >= 1 ? position.pieces().get(magicMotion.move().to()) : magicMotion.piece();
+        if (magicMotion.movement().isPresent() && promotionProgress < 0) {
+            var piece = movement >= 1 && promotionMotion == null
+                    ? position.pieces().get(magicMotion.move().to()) : magicMotion.piece();
             drawPieceAt(graphics, piece, center);
         }
         if (thaw) {
@@ -680,6 +716,51 @@ public final class BoardView extends Region {
             ElementalEffects.flame(graphics, feet.add(square * 0.21, 0), square / 2, Math.sin(Math.PI * travel));
         }
         ElementalEffects.flame(graphics, feet, square / 2, Math.sin(Math.PI * travel));
+    }
+
+    private double statusOpacity(Kind kind, Square location) {
+        var cast = magicMotion == null ? null : magicMotion.abilityAction().orElse(null);
+        if (cast != null && cast.target().equals(location)) {
+            if (kind == Kind.FREEZE && cast.ability() == Ability.ICE_FREEZE) {
+                return 0.88 * ElementalEffects.phase(travel, 0.43, 0.68);
+            }
+            if (kind == Kind.SHIELD && cast.ability() == Ability.ROYAL_SHIELD) {
+                return 0.88 * ElementalEffects.phase(travel, 0.17, 0.76);
+            }
+        }
+        return 0.88;
+    }
+
+    private void drawPromotion(GraphicsContext graphics, int square) {
+        if (promotionMotion == null || promotionProgress < 0) return;
+        var center = canvasPoint(boardCenter(promotionMotion.destination()));
+        double progress = Math.clamp(promotionProgress, 0, 1);
+        graphics.save();
+        graphics.setGlobalAlpha(1 - ElementalEffects.phase(progress, 0.06, 0.49));
+        drawPieceAt(graphics, promotionMotion.pawn(), center);
+        graphics.setGlobalAlpha(ElementalEffects.phase(progress, 0.30, 0.84));
+        drawPieceAt(graphics, promotionMotion.promoted(), center);
+        graphics.restore();
+        double energy = Math.sin(Math.PI * progress);
+        switch (promotionMotion.promoted().type()) {
+            case QUEEN -> ElementalEffects.lightning(graphics, center, square, energy,
+                    MagicVisuals.color(Ability.TELEPORTATION));
+            case ROOK -> {
+                graphics.save();
+                graphics.setGlobalAlpha(0.65 * energy);
+                PieceSprites.drawRookOutline(graphics, promotionMotion.promoted().color(),
+                        center.getX() - square / 2.0, center.getY() - square / 2.0, square);
+                graphics.restore();
+                BoardMagic.wave(graphics, center, square, ElementalEffects.ETHER, progress);
+            }
+            case BISHOP -> {
+                ElementalEffects.fragments(graphics, center, square, ElementalEffects.FROST, progress, false);
+                BoardMagic.effect(graphics, Kind.FREEZE, (int) (center.getX() - square / 2.0),
+                        (int) (center.getY() - square / 2.0), square, energy * 0.8);
+            }
+            case KNIGHT -> ElementalEffects.wind(graphics, center, square, progress, 1);
+            default -> throw new IllegalStateException("Unsupported promotion: " + promotionMotion.promoted());
+        }
     }
 
     private void spectralRook(GraphicsContext graphics, Point2D from, Point2D to, double advance) {
@@ -939,6 +1020,8 @@ public final class BoardView extends Region {
             return Math.hypot(event.getSceneX() - x, event.getSceneY() - y) >= DRAG_THRESHOLD;
         }
     }
+
+    private record PromotionMotion(Square destination, Piece pawn, Piece promoted, boolean fireDash) { }
 
     private record HeldPiece(Square from, Piece piece, Point2D pointer) {
     }

@@ -118,6 +118,26 @@ final class ElementalEffects {
         g.restore();
     }
 
+    static void lightning(GraphicsContext g, Point2D center, int size, double intensity, Color tint) {
+        if (intensity <= 0) return;
+        g.save();
+        g.setGlobalAlpha(Math.min(1, intensity) * 0.74);
+        g.setStroke(tint);
+        g.setLineWidth(Math.max(1, size * 0.025));
+        for (int side = -1; side <= 1; side += 2) {
+            double x = center.getX() + size * side * 0.21;
+            double y = center.getY() - size * 0.39;
+            for (int segment = 0; segment < 5; segment++) {
+                double nextX = x + size * side * (segment % 2 == 0 ? 0.09 : -0.14);
+                double nextY = y + size * 0.15;
+                g.strokeLine(x, y, nextX, nextY);
+                x = nextX;
+                y = nextY;
+            }
+        }
+        g.restore();
+    }
+
     static void spellbook(GraphicsContext g, Point2D center, int size, double time) {
         int px = Math.max(1, size / 23);
         int spread = 1 + (int) Math.round(4 * phase(time, 0, 0.23));

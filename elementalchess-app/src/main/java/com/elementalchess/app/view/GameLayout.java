@@ -23,12 +23,14 @@ public final class GameLayout extends Pane {
         ability.resizeRelocate(0, 0, abilityWidth, height);
         int boardWidth = Math.max(0, historyX - 10 - boardX);
         int boardHeight = Math.max(0, height - 2 * PLAYER_BAR);
+        int extent = Math.min(boardHeight, BoardView.canvasExtent(boardWidth, boardHeight));
+        int top = Math.floorDiv(height - extent - 2 * PLAYER_BAR, 2);
         center.resizeRelocate(boardX, 0, boardWidth, height);
-        board.resizeRelocate(0, PLAYER_BAR, boardWidth, boardHeight);
+        board.resizeRelocate(0, top + PLAYER_BAR, boardWidth, extent);
         double barWidth = BoardView.frameWidth(boardWidth, boardHeight);
         double barX = Math.floor((boardWidth - barWidth) / 2);
-        upper.resizeRelocate(barX, 0, barWidth, PLAYER_BAR);
-        lower.resizeRelocate(barX, PLAYER_BAR + boardHeight, barWidth, PLAYER_BAR);
+        upper.resizeRelocate(barX, top, barWidth, PLAYER_BAR);
+        lower.resizeRelocate(barX, top + PLAYER_BAR + extent, barWidth, PLAYER_BAR);
         history.resizeRelocate(historyX, 0, historyWidth, height);
     }
 

@@ -43,10 +43,14 @@ final class Navigation {
     }
 
     Navigation(Stage stage, Preferences store) {
+        this(stage, store, 1100, 760);
+    }
+
+    Navigation(Stage stage, Preferences store, double width, double height) {
         this.store = store;
         if (store != null) settings = UiPreferences.load(store);
         VisualAssets.loadFonts();
-        scene = new Scene(new StackPane(), 1100, 760);
+        scene = new Scene(new StackPane(), width, height);
         scene.getStylesheets().add(Navigation.class.getResource("v4.css").toExternalForm());
         stage.setTitle("ElementalChess");
         stage.setMinWidth(600);
@@ -143,7 +147,7 @@ final class Navigation {
         return new Backdrop(image, content, opacity);
     }
 
-    private static final class Backdrop extends StackPane {
+    static final class Backdrop extends StackPane {
         private final ImageView scenery = new ImageView();
 
         Backdrop(Image image, Parent content, double opacity) {

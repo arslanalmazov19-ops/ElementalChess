@@ -54,7 +54,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 
 public final class GameController {
@@ -82,7 +81,6 @@ public final class GameController {
     @FXML private HBox blackManaPanel;
     @FXML private ManaMeter whiteMana;
     @FXML private ManaMeter blackMana;
-    @FXML private VBox gamePanel;
     @FXML private VBox abilityPanel;
     @FXML private VBox abilityDetails;
     @FXML private Label abilityHint;
@@ -137,8 +135,15 @@ public final class GameController {
     private void initialize() {
         materialDisplay.setPlayer(Color.WHITE);
         blackMaterial.setPlayer(Color.BLACK);
-        abilityScroll.maxHeightProperty().bind(abilityColumn.heightProperty().map(height ->
-                Math.min(height.doubleValue(), 370)));
+        materialDisplay.widthProperty().bind(whiteBar.widthProperty().map(width ->
+                Math.clamp(width.doubleValue() - 152, 45, 110)));
+        blackMaterial.widthProperty().bind(blackBar.widthProperty().map(width ->
+                Math.clamp(width.doubleValue() - 152, 45, 110)));
+        whitePlayer.setMinWidth(Region.USE_PREF_SIZE);
+        blackPlayer.setMinWidth(Region.USE_PREF_SIZE);
+        abilityScroll.maxHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> Math.min(abilityColumn.getHeight(), abilityDetails.isManaged() ? 370 : 50),
+                abilityColumn.heightProperty(), abilityDetails.managedProperty()));
         gameRoot.widthProperty().addListener((observable, before, after) -> layoutResult());
         gameRoot.heightProperty().addListener((observable, before, after) -> layoutResult());
         abilityScroll.setPrefViewportHeight(320);
@@ -216,7 +221,7 @@ public final class GameController {
         claimDraw.setText(language.text("Заявить ничью", "Claim Draw"));
         stayAbility.setText(language.text("Применить без хода", "Cast without moving"));
         acceptDraw.setText(language.text("Принять", "Accept"));
-        declineDraw.setText(language.text("Отклонить", "Decline"));
+        declineDraw.setText(language.text("Отказ", "Decline"));
         materialDisplay.setLanguage(language);
         blackMaterial.setLanguage(language);
         whiteMana.setLanguage(language);
@@ -415,6 +420,10 @@ public final class GameController {
             dialog.setHeaderText(language.text("Выберите ход, который повторил бы позицию в третий раз", "Choose a move that would repeat the position for the third time"));
             dialog.setContentText(language.text("Ход не будет сделан.", "The move will remain unplayed."));
             style(dialog);
+            ((Button) dialog.getDialogPane().lookupButton(ButtonType.OK))
+                    .setText(language.text("Заявить", "Claim"));
+            ((Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL))
+                    .setText(language.text("Отмена", "Cancel"));
             intended = dialog.showAndWait().map(choices::get);
             if (intended.isEmpty()) {
                 return;
@@ -589,6 +598,11 @@ public final class GameController {
             strip.getChildren().add(option);
         }
         strip.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                popup.hide();
+                event.consume();
+                return;
+            }
             if (event.getCode() != KeyCode.LEFT && event.getCode() != KeyCode.RIGHT) return;
             var children = strip.getChildren();
             for (int index = 0; index < children.size(); index++) {
@@ -744,8 +758,10 @@ public final class GameController {
         int remaining = state.drawOffers().remaining(active);
         offerDraw.setDisable(!session.canOfferDraw());
         boolean blocked = remaining == 0 && state.outcome() == Outcome.ONGOING;
-        offerDraw.setText(blocked ? language.text("Лимит ничьих исчерпан", "Draw offer limit reached")
-                : pending.filter(active::equals).isPresent() ? language.text("Предложение отправлено", "Offer pending") : language.text("Предложить ничью", "Offer Draw"));
+        offerDraw.setText(blocked ? language.text("Лимит", "Limit")
+                : pending.filter(active::equals).isPresent() ? language.text("Отправлено", "Pending")
+                : language.text("Ничья", "Draw"));
+        offerDraw.setAccessibleText(language.text("Предложить ничью", "Offer Draw"));
         drawOfferHelp.setText(pending.isPresent() ? language.text("Предложение ничьей уже отправлено", "A draw offer is pending")
                 : blocked ? language.text("Лимит восстановится, если соперник предложит ничью", "An opposing offer restores your allowance") : language.text("Осталось предложений: ", "Offers remaining: ") + remaining);
         offerDraw.setAccessibleHelp(drawOfferHelp.getText());
@@ -860,6 +876,9 @@ public final class GameController {
         }).orElse("");
         String expiration = record.expiredShields().isEmpty() ? "" : language.text(" · щит истёк ", " · shield expired ")
                 + String.join(", ", record.expiredShields().stream().map(Square::notation).toList());
+        String passant = record.capture().filter(capture -> record.movement()
+                .filter(move -> !move.to().equals(capture.square())).isPresent())
+                .map(capture -> language.text(" · взятие на проходе", " · en passant")).orElse("");
         String check = state.outcome() == Outcome.CHECKMATE ? "#" : state.checkedKing().isPresent() ? "+" : "";
         String result = switch (state.outcome()) {
             case ONGOING -> "";
@@ -867,7 +886,7 @@ public final class GameController {
             case THREEFOLD_REPETITION -> language.text(" · ничья — троекратное повторение ", " · Draw — Threefold Repetition ") + resultScore(state);
             default -> " · " + resultScore(state);
         };
-        return prefix + body + promotion + impact + check + expiration + result;
+        return prefix + body + promotion + passant + impact + check + expiration + result;
     }
 
     private static String formatCast(MoveRecord record, AbilityAction cast, Language language) {

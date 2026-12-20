@@ -106,16 +106,33 @@ public final class FxMagicSmoke {
             ui.verifyOpening(screenshots);
             ui.playFullGame(screenshots);
             ui.verifyClassicTransitions(screenshots);
+            ui.legalDotsAndEnPassant();
             ui.shieldInteractions(screenshots);
             ui.refinedChoicesAndDraws(screenshots);
             ui.mutualDraw(screenshots);
             ui.promotion(screenshots);
+            ui.useThemeForEffectScreenshots();
             ui.captureEffects(screenshots.resolve("sequences"));
+            ui.capturePromotions(screenshots.resolve("promotions"));
+            ui.captureStackedEffects(screenshots);
             if (args.length == 1) ui.benchmark();
             fx(() -> { ui.stage.close(); return null; });
         } finally {
             Platform.exit();
         }
+    }
+
+    private void useThemeForEffectScreenshots() throws Exception {
+        fx(() -> {
+            var theme = com.elementalchess.app.view.VisualAssets.Theme.ENCHANTED_MARBLE;
+            var view = scene.getRoot();
+            scene.setRoot(new javafx.scene.layout.StackPane());
+            scene.setRoot(Navigation.backdrop(theme.background(), view, 0.48));
+            controller.setTheme(theme);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            return null;
+        });
     }
 
     private void verifyOpening(Path screenshots) throws Exception {
@@ -351,6 +368,40 @@ public final class FxMagicSmoke {
         shot(screenshots.resolve("annotations.png"));
     }
 
+    private void legalDotsAndEnPassant() throws Exception {
+        fx(() -> {
+            controller.startGame(GameMode.CLASSIC);
+            controller.setPreferences(Language.RU, false);
+            click("e2");
+            var targetsField = BoardView.class.getDeclaredField("targets");
+            targetsField.setAccessible(true);
+            require(((Map<?, ?>) targetsField.get(board)).isEmpty() && session.selected().equals(at("e2")),
+                    "Disabling legal dots does not remove selection");
+            click("e4");
+            return null;
+        });
+        awaitUnlocked();
+        for (String move : List.of("a7a6", "e4e5", "d7d5", "e5d6")) {
+            fx(() -> { click(move.substring(0, 2)); click(move.substring(2)); return null; });
+            awaitUnlocked();
+        }
+        fx(() -> {
+            var state = session.state();
+            require(state.history().getLast().capture().orElseThrow().square().equals(at("d5"))
+                    && state.position().pieceAt(at("d5")).isEmpty(), "en passant with legal dots disabled");
+            require(history().getItems().getLast().toString().contains("взятие на проходе"), "en passant history");
+            controller.startGame(GameMode.MAGIC);
+            click("e2");
+            key(KeyCode.Q);
+            var targeting = BoardView.class.getDeclaredField("magicTargets");
+            targeting.setAccessible(true);
+            require(((Set<?>) targeting.get(board)).contains(at("e4")), "Spell targets remain visible without ordinary dots");
+            key(KeyCode.ESCAPE);
+            controller.setPreferences(Language.RU, true);
+            return null;
+        });
+    }
+
     private void assertSlide(WritableImage frame, Piece piece, Position.Square from, Position.Square to) {
         int size = boardSquareSize();
         int left = (int) Math.round(28 + (from.file() + to.file()) * size / 2.0);
@@ -371,9 +422,13 @@ public final class FxMagicSmoke {
     }
 
     private static GameState classicFixture(Position position) throws ReflectiveOperationException {
+        return fixture(position, GameMode.CLASSIC);
+    }
+
+    private static GameState fixture(Position position, GameMode mode) throws ReflectiveOperationException {
         var seed = GameEngine.class.getDeclaredMethod("newGame", ReadyPosition.class, GameMode.class);
         seed.setAccessible(true);
-        return (GameState) seed.invoke(new GameEngine(), ReadyPosition.start(position, GameMode.CLASSIC), GameMode.CLASSIC);
+        return (GameState) seed.invoke(new GameEngine(), ReadyPosition.start(position, mode), mode);
     }
 
     private void playFullGame(Path screenshots) throws Exception {
@@ -396,9 +451,18 @@ public final class FxMagicSmoke {
                 } else {
                     click(turn.from());
                     if (turn.ability() == DOUBLE_JUMP) {
+                        var snapshot = session.state();
+                        key(KeyCode.Q);
+                        key(KeyCode.Q);
+                        require(!session.casting() && session.state() == snapshot, "Q toggles first-stage targeting");
                         key(KeyCode.Q);
                         key(KeyCode.ESCAPE);
                         require(!session.casting(), "cancel before first landing");
+                        key(KeyCode.Q);
+                        click(turn.firstLanding());
+                        key(KeyCode.Q);
+                        require(!session.casting() && session.firstLanding().isEmpty() && session.state() == snapshot,
+                                "Q cancels the first landing without committing");
                         key(KeyCode.Q);
                         click(turn.firstLanding());
                         key(KeyCode.ESCAPE);
@@ -419,11 +483,16 @@ public final class FxMagicSmoke {
                     }
                     if (turn.firstLanding() != null) click(turn.firstLanding());
                     if (turn.followUp() != null) {
+                        var snapshot = session.state();
                         click(turn.to());
                         require(label("abilityStatus").getText().contains("сходить слоном")
                                 && button("stayAbility").isVisible(), "Ice Freeze follow-up choices");
+                        key(KeyCode.Q);
+                        require(!session.casting() && session.state() == snapshot, "Q cancels Ice Freeze follow-up");
+                        key(KeyCode.Q);
+                        click(turn.to());
                         key(KeyCode.ESCAPE);
-                        require(!session.casting() && session.state().history().size() == size, "cancel Ice Freeze follow-up");
+                        require(!session.casting() && session.state() == snapshot, "Escape cancels Ice Freeze follow-up");
                         key(KeyCode.Q);
                         click(turn.to());
                     }
@@ -723,6 +792,68 @@ public final class FxMagicSmoke {
         }
     }
 
+    private void capturePromotions(Path folder) throws Exception {
+        Files.createDirectories(folder);
+        for (var side : Piece.Color.values()) {
+            for (var type : List.of(QUEEN, ROOK, BISHOP, KNIGHT)) {
+                var source = at(side == WHITE ? "a7" : "a2");
+                var destination = at(side == WHITE ? "a8" : "a1");
+                var position = new Position(Map.of(at("h1"), new Piece(KING, WHITE),
+                        at("h8"), new Piece(KING, BLACK), source, new Piece(PAWN, side)),
+                        side, Set.of(), Optional.empty(), 0);
+                fx(() -> {
+                    var before = fixture(position, GameMode.MAGIC);
+                    loadFixture(before);
+                    click(source.notation());
+                    promotion(() -> click(destination.notation()), Language.RU.piece(type), () -> { });
+                    require(session.state().position().pieceAt(destination).orElseThrow().type() == type, "promoted type");
+                    var identity = before.readyPosition().pieceIdAt(source).orElseThrow();
+                    require(session.state().cooldown(identity) == 1, "promotion minimum from actual game state");
+                    var animation = timeline("movement");
+                    require(animation.getTotalDuration().toMillis() == 420, "promotion combines move and transformation");
+                    animation.pause();
+                    return null;
+                });
+                captureFrames(folder, side.name() + "-" + type.name());
+            }
+        }
+        fx(() -> {
+            var position = new Position(Map.of(at("h1"), new Piece(KING, WHITE), at("h8"), new Piece(KING, BLACK),
+                    at("a2"), new Piece(PAWN, BLACK), at("b1"), new Piece(ROOK, WHITE)), BLACK, Set.of(),
+                    Optional.empty(), 0);
+            loadFixture(fixture(position, GameMode.CLASSIC));
+            click("a2");
+            promotion(() -> click("b1"), Language.RU.piece(QUEEN), () -> { });
+            require(timeline("movement").getTotalDuration().toMillis() == 150, "Classic promotion retains ordinary timing");
+            require(session.state().readyPosition().magic().cooldowns().isEmpty(), "Classic has no promotion cooldown");
+            return null;
+        });
+        awaitUnlocked();
+        shot(folder.resolve("classic-capture.png"));
+        System.out.println("Both promotion ends and four Elemental transformations, plus Classic capture promotion, passed.");
+    }
+
+    private void captureStackedEffects(Path folder) throws Exception {
+        fx(() -> {
+            var engine = new GameEngine();
+            var ready = engine.newGame(GameMode.MAGIC).readyPosition();
+            var target = ready.pieceIdAt(at("e2")).orElseThrow();
+            var magic = new MagicState(new Mana(4, 4), Map.of(target, 2), Set.of(
+                    new Effect(Effect.Kind.SHIELD, WHITE, new Effect.PieceTarget(target), 0),
+                    new Effect(Effect.Kind.FREEZE, BLACK, new Effect.PieceTarget(target), 0),
+                    new Effect(Effect.Kind.STUN, BLACK, new Effect.PieceTarget(target), 0)));
+            var seed = GameEngine.class.getDeclaredMethod("newGame", ReadyPosition.class, GameMode.class);
+            seed.setAccessible(true);
+            loadFixture((GameState) seed.invoke(engine, new ReadyPosition(ready.board(), ready.pieceIds(),
+                    ready.enPassantPawn(), magic, 1), GameMode.MAGIC));
+            var accessible = board.getAccessibleText();
+            require(accessible.contains("e2 — щит: ") && accessible.contains("e2 — оглушение: ")
+                    && accessible.contains("e2 — заморозка: "), "coexisting effect counters");
+            return null;
+        });
+        shot(folder.resolve("stacked-effects.png"));
+    }
+
     private Timeline timeline(String fieldName) throws ReflectiveOperationException {
         var field = BoardView.class.getDeclaredField(fieldName);
         field.setAccessible(true);
@@ -821,6 +952,16 @@ public final class FxMagicSmoke {
     }
 
     private void benchmark() throws Exception {
+        fx(() -> {
+            stage.setWidth(1280 + stage.getWidth() - scene.getWidth());
+            stage.setHeight(720 + stage.getHeight() - scene.getHeight());
+            return null;
+        });
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (fx(() -> Math.abs(scene.getWidth() - 1280) > 1 || Math.abs(scene.getHeight() - 720) > 1)) {
+            require(System.nanoTime() < deadline, "benchmark viewport settles at 1280 × 720");
+            Thread.sleep(12);
+        }
         var engine = new GameEngine();
         var opening = engine.newGame(GameMode.MAGIC);
         var shield = opening;
@@ -947,7 +1088,7 @@ public final class FxMagicSmoke {
         if (choice == null) {
             Event.fireEvent(strip, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
                     false, false, false, false));
-            if (popup.isShowing()) popup.hide();
+            require(!popup.isShowing() && session.state() == before, "Escape cancels the uncommitted promotion");
         } else {
             var option = strip.getChildren().stream().map(Button.class::cast)
                     .filter(button -> choice.equals(button.getAccessibleText())).findFirst().orElseThrow();

@@ -28,17 +28,23 @@ public final class MaterialDisplay extends Canvas {
     public MaterialDisplay() {
         super(150, 36);
         setAccessibleRole(AccessibleRole.TEXT);
+        widthProperty().addListener((observable, previous, current) -> paint());
     }
 
     public void show(GameState state) {
         var data = MaterialSummary.from(state);
         if (data.equals(summary)) return;
         summary = data;
+        paint();
+    }
+
+    private void paint() {
+        if (summary == null) return;
         var g = getGraphicsContext2D();
         g.clearRect(0, 0, getWidth(), getHeight());
-        String white = drawRow(g, language.side(Color.WHITE), Color.BLACK, data.white(),
+        String white = drawRow(g, language.side(Color.WHITE), Color.BLACK, summary.white(),
                 player == Color.BLACK ? -30 : 0);
-        String black = drawRow(g, language.side(Color.BLACK), Color.WHITE, data.black(),
+        String black = drawRow(g, language.side(Color.BLACK), Color.WHITE, summary.black(),
                 player == Color.BLACK ? 0 : player == Color.WHITE ? -30 : 18);
         setAccessibleText(language.text("Взятые фигуры. ", "Captured pieces. ") + white + ". " + black + ".");
     }
@@ -61,19 +67,21 @@ public final class MaterialDisplay extends Canvas {
         g.setFill(TEXT);
         if (player == null) g.fillText(side, 0, y + 12);
         int x = player == null ? 37 : 1;
+        int icon = player == null ? 15 : (int) Math.clamp((getWidth() - 20) / 5 - 3, 8, 15);
         var descriptions = new ArrayList<String>();
         for (Type type : ORDER) {
             int count = data.captures().getOrDefault(type, 0);
             if (count == 0) continue;
             g.setFill(javafx.scene.paint.Color.web("#6E7C89"));
-            g.fillRoundRect(x, y + 1, 15, 15, 3, 3);
-            PieceSprites.draw(g, new Piece(type, enemy), x, y + 1, 15);
+            int top = y + (18 - icon) / 2;
+            g.fillRoundRect(x, top, icon, icon, 3, 3);
+            PieceSprites.draw(g, new Piece(type, enemy), x, top, icon);
             if (count > 1) {
                 g.setFont(COUNT);
                 g.setFill(TEXT);
-                g.fillText(Integer.toString(count), x + 14, y + 15);
+                g.fillText(Integer.toString(count), x + icon - 1, y + 15);
             }
-            x += count > 1 ? 19 : 16;
+            x += icon + (count > 1 ? 4 : 1);
             descriptions.add(language.piece(type).toLowerCase(java.util.Locale.ROOT) + " ×" + count);
         }
         if (descriptions.isEmpty()) {

@@ -15,8 +15,8 @@ import javafx.util.Duration;
 
 public final class ManaMeter extends VBox {
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
-    private static final Color FILLED = Color.web("#64B5EF");
-    private static final Color EMPTY = Color.web("#384656");
+    private static final Color FILLED = Color.web("#B492E4");
+    private static final Color EMPTY = Color.web("#493957");
     private static final int STEP = 10;
 
     private final Label label = new Label();
@@ -34,8 +34,8 @@ public final class ManaMeter extends VBox {
     }
 
     public void show(String player, int next, boolean active, boolean animate) {
-        label.setText(player + "  " + next + " / " + Mana.MAXIMUM);
-        setAccessibleText(language.text("Мана. ", "Mana. ") + label.getText()
+        label.setText(next + " / " + Mana.MAXIMUM);
+        setAccessibleText(language.text("Мана. ", "Mana. ") + player + " " + label.getText()
                 + (active ? language.text(". Текущий ход.", ". To move.") : ""));
         pseudoClassStateChanged(ACTIVE, active);
         if (animate && value == next) {

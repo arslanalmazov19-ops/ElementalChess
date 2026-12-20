@@ -2,6 +2,9 @@ package com.elementalchess.app;
 
 import com.elementalchess.app.view.VisualAssets.Theme;
 import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
@@ -10,6 +13,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
 import javafx.stage.Stage;
 
 import javax.imageio.ImageIO;
@@ -27,7 +33,7 @@ public final class FxDesignSmoke {
         Path output = Path.of(arguments[0]);
         Files.createDirectories(output);
         var store = Preferences.userNodeForPackage(FxDesignSmoke.class).node("smoke-" + UUID.randomUUID());
-        Platform.startup(() -> { });
+        Platform.startup(() -> Platform.setImplicitExit(false));
         var process = new FutureTask<Void>(() -> {
             run(output, store);
             return null;
@@ -83,10 +89,13 @@ public final class FxDesignSmoke {
             fire(scene, "playClassic");
             require(!scene.lookup("#manaPanel").isVisible() && !scene.lookup("#abilityColumn").isVisible(), "Classic hides magic");
             shot(scene, output, "theme-" + theme.id());
+            var bounds = boardBounds(scene);
             fire(scene, "resignGame");
             require(scene.lookup("#confirmationCard").isVisible(), "Resignation card");
+            require(boardBounds(scene).equals(bounds), "Confirmation keeps board bounds for " + theme.id());
             fire(scene, "confirmAction");
             require(scene.lookup("#resultOverlay").isVisible(), "Result overlay");
+            require(boardBounds(scene).equals(bounds), "Result keeps board bounds for " + theme.id());
             fire(scene, "resultMenu");
         }
 
@@ -101,6 +110,8 @@ public final class FxDesignSmoke {
         require(scene.lookup("#whiteMana").getAccessibleText().contains("2 / 6"), "White starts with 2 MP");
         require(scene.lookup("#blackMana").getAccessibleText().contains("2 / 6"), "Black starts with 2 MP");
         shot(scene, output, "elemental-ru");
+        clickSquare(scene, 4, 1);
+        shot(scene, output, "elemental-selected-ru");
         fire(scene, "resignGame");
         shot(scene, output, "confirm-resignation-ru");
         fire(scene, "confirmAction");
@@ -117,7 +128,56 @@ public final class FxDesignSmoke {
         require(!scene.lookup("#resultOverlay").isVisible() && scene.lookup("#manaPanel").isVisible(),
                 "Play again stays in Elemental mode");
         stage.close();
+        var wide = new Stage();
+        new Navigation(wide, store, 1600, 900);
+        wide.show();
+        fire(wide.getScene(), "playClassic");
+        shot(wide.getScene(), output, "classic-1600x900");
+        verifyCardGeometry(wide.getScene());
+        wide.close();
+        var small = new Stage();
+        new Navigation(small, store, 584, 452);
+        small.show();
+        fire(small.getScene(), "playElemental");
+        shot(small.getScene(), output, "elemental-minimum");
+        var minimumBounds = boardBounds(small.getScene());
+        clickSquare(small.getScene(), 4, 1);
+        shot(small.getScene(), output, "elemental-selected-minimum");
+        require(boardBounds(small.getScene()).equals(minimumBounds), "Ability selection keeps minimum window bounds");
+        verifyCardGeometry(small.getScene());
+        small.close();
         System.out.println("Menu, two locales, settings draft/apply/reset, persistence, six themes and result navigation passed.");
+    }
+
+    private static void verifyCardGeometry(Scene scene) {
+        var before = boardBounds(scene);
+        fire(scene, "offerDraw");
+        require(scene.lookup("#confirmationCard").isVisible() && boardBounds(scene).equals(before), "Offer location");
+        fire(scene, "cancelAction");
+        require(!scene.lookup("#confirmationCard").isVisible() && boardBounds(scene).equals(before), "Cancelled offer location");
+    }
+
+    private static Canvas boardCanvas(Scene scene) {
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
+        var board = (com.elementalchess.app.view.BoardView) scene.lookup("#board");
+        return (Canvas) board.getChildrenUnmodifiable().getFirst();
+    }
+
+    private static Bounds boardBounds(Scene scene) {
+        var canvas = boardCanvas(scene);
+        return canvas.localToScene(canvas.getLayoutBounds());
+    }
+
+    private static void clickSquare(Scene scene, int file, int rank) {
+        var canvas = boardCanvas(scene);
+        double square = (canvas.getWidth() - 56) / 8;
+        var point = canvas.localToScene(28 + (file + 0.5) * square, 28 + (7.5 - rank) * square);
+        for (var type : java.util.List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED)) {
+            Event.fireEvent(canvas, new MouseEvent(type, point.getX(), point.getY(), 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, type == MouseEvent.MOUSE_PRESSED, false, false,
+                    false, false, true, new PickResult(canvas, point.getX(), point.getY())));
+        }
     }
 
     @SuppressWarnings("unchecked")

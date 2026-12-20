@@ -84,6 +84,7 @@
 }
 .element-name { -fx-text-fill: #c3a8e1; -fx-font-size: 10px; }
 .ability-panel .button, .game-side .button { -fx-padding: 4 5; -fx-min-height: 27px; }
+.game-side .button { -fx-font-size: 11px; -fx-padding: 3 4; }
 .history-columns { -fx-padding: 2 2; -fx-border-color: #63536e transparent transparent transparent; }
 .history-columns .label { -fx-text-fill: #d3bfdc; -fx-font-size: 11px; }
 .v4-history { -fx-background-color: transparent; -fx-padding: 0; }
