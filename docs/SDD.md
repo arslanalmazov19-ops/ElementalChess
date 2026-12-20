@@ -1,4 +1,4 @@
-# Software Design Document — ElementalChess v3.2
+# Software Design Document — ElementalChess v4.0
 
 - **Baseline** — [SRS v3.2](SRS_v3.2.md)
 - **Scope** — Implemented two-player desktop application
@@ -50,11 +50,15 @@ One accepted action produces one move record. `Impact` preserves the attempted t
 
 ## 5. Presentation and interaction
 
-`ElementalChessApplication` loads the real `game.fxml`. `GameController` hosts the mode chooser, ordinary and magical actions, promotion and confirmation dialogs, the compact draw card, and history. `GameSession` holds the current snapshot, caches ordinary actions and prospective claims, and filters complete ability candidates by pending selection. Escape clears the pending cast locally. The controller tracks input lock during the main animation; a stale completion callback is checked against the current snapshot.
+`ElementalChessApplication` opens the quick-play menu. `Navigation` owns one stage and switches between the menu, settings, and the real `game.fxml`. Opening settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme, and legal-dot preference using local Java Preferences. The settings screen owns draft choices, and its theme thumbnails draw the same resource layers as the playing screen.
 
-`BoardView` draws the board, reusable piece masks, annotations and animations on canvases. `BoardMagic` projects active effects to squares and computes visible duration through the engine effect model. `ElementalEffects` and `MagicVisuals` contain presentation logic. `ManaMeter` renders the resource value and `MaterialSummary` computes capture counts from committed records and material from current piece types. `MaterialDisplay` draws two fixed-height rows. The draw card overlays the lower history area while preserving board layout.
+`GameController` owns FXML interaction, bilingual history, confirmations, the anchored promotion popup, and result actions. `GameSession` holds the snapshot, caches ordinary actions and prospective claims, and filters complete ability candidates by pending selection. Q and Escape can clear a staged cast locally. Input unlock is guarded by the identity of the snapshot that initiated the animation.
 
-Nominal main timelines are 150 ms for an ordinary move, 310 for Fire Dash, 320 for Self Thaw, 350 for Double Jump and Royal Shield, 285 for Teleportation, 375 for Ice Freeze, 425 for Piercing Strike and 325 for ordinary shield collision. The engine commits the move before presentation. Residual Fire Dash embers draw without extending the main input lock. A restart stops board animations and clears the previous game's interactions.
+`GameLayout` computes panel and board geometry from the viewport. History and result overlays have independent positioning. `BoardView` uses one canvas-space geometry for cells, input, animation, and marks. `VisualAssets` caches board, frame, background, and effect layers under `com/elementalchess/app/assets`. `PieceSprites` draws the 256 px canvases, contact shadows, and a spectral outline derived from each rook. `BoardMagic` projects statuses and durations from the engine. `MaterialSummary` derives captures from move records and scores the current pieces, including promotions. `ManaMeter` draws six segments.
+
+The asset namespace has `menu/` for the library and control artwork, `themes/<id>/` for each background, board, and frame, `pieces/<side>/` for the approved transparent chess figures, `effects/` for reusable status layers, and `fonts/` for the typefaces and their license.
+
+The main timelines retain their v3.2 durations. Elemental promotion adds a destination transformation of 270 ms, overlapping Fire Dash after the pawn reaches the destination. Classic promotion follows the ordinary move timeline. Scene disposal and restart clear the board's transient state and cancel pending overlays. Residual Fire Dash particles run outside the main input lock.
 
 ## 6. Diagram index
 

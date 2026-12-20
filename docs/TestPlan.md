@@ -1,6 +1,6 @@
-# Software Test Plan — ElementalChess v3.2
+# Software Test Plan — ElementalChess
 
-- **Basis** — [SRS v3.2](SRS_v3.2.md), [SDD](SDD.md)
+- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS v4.0](SRS_v4.0.md), [SDD](SDD.md)
 - **Baseline** — Approved v3.2 gameplay with automated evidence and a partially completed manual checklist
 
 ## 1. Automated verification
@@ -72,3 +72,28 @@ The supplied manual gameplay checklist has **9 of 13 items confirmed**. The four
 | Recovery after an opponent's offer | With one side exhausted, have the opponent send a valid offer. After the opponent moves, decline the offer and verify that the previously exhausted side can propose again with two available offers. |
 
 Automated checks and this supplied manual checklist are separate evidence. Cross-platform and hardware coverage beyond the recorded Windows 11 environment are outside this baseline. Deferred feature acceptance criteria belong to the [backlog](balance-backlog.md).
+
+## 4. v4.0 interface and promotion regression
+
+The clean sprite baseline at `5dee89d` passed 429 JUnit tests on Microsoft JDK 21.0.13.1. Re-run `mvn clean verify` from the root for the v4.0 engine and application suites. `PromotionCooldownTest` covers both colors, all four promotion results, ordinary and capture promotions, inherited cooldowns, ordinary moves during cooldown, capture cleanup, and the repetition key. The Fire Dash and Self Thaw suites cover the cast paths. The seeded simulation independently computes each expected cooldown, including the promotion minimum.
+
+Using the Windows module path and JAR classpath above, run both desktop harnesses:
+
+```powershell
+java --module-path $fxPath --add-modules javafx.controls,javafx.fxml --class-path $classes com.elementalchess.app.FxMagicSmoke elementalchess-app/target/v4-visual/magic
+java --module-path $fxPath --add-modules javafx.controls,javafx.fxml --class-path $classes com.elementalchess.app.FxDesignSmoke elementalchess-app/target/v4-visual/interface
+```
+
+`FxMagicSmoke` exercises the real playing FXML, gameplay actions, exact fixed-window board bounds around offers and results, cancellation, and animations. Omitting `--quick` runs the 1280×720 frame-latency benchmark after the functional smoke run. `FxDesignSmoke` exercises menu entry, both languages, preference persistence and discard, six themes, the legal-dot presentation, result navigation, and multiple window sizes. Its settings store is disposable.
+
+The smoke tests synthesize JavaFX interaction events and take snapshots of the active scenes. Manual accessibility, physical input, additional OS scaling, and platforms other than the tested Windows desktop remain separate acceptance work.
+
+### Recorded v4.0 results
+
+- On Windows 11 with Microsoft JDK 21.0.13.1, the clean baseline passed 429 tests and the clean v4 build passed 446 (376 engine and 70 application) with zero failures, errors, or skips. All ten Perft tests passed, including starting depth 5 and Kiwipete depth 4 as listed above.
+- The seeded v4 simulator completed 100 games, checked 23,723 half-turns, and accepted 824,835 generated actions. `jdeps` reports only `java.base` for the engine.
+- All 44 packaged assets match the design handoff byte for byte, including the 12 transparent 256×256 figures and the font license. The application archive includes no design references, preview GIFs, or ZIP files.
+- Both JavaFX harnesses passed with the packaged JARs. The 826×630 draw-request regression compares exact board bounds. The desktop run also checks confirmation geometry in the theme and viewport variations, and records screenshots of both sides' promotion chooser and all four transformation types.
+- In the 1280×720 JavaFX benchmark, the p95 event-to-frame delay for actions across five scenarios was 17.94–28.47 ms for v4 and 22.25–34.13 ms for the sprite baseline. Each scenario used 20 measured samples. The first Fire Dash in the v4 smoke run unlocked input at 646.9 ms after dispatch, with a measured animation of 301.6 ms. Timing results are observations from these runs, with no controlled desktop load.
+- The verified module JARs were installed locally, and `mvn -pl elementalchess-app javafx:run` opened the application window. Local logs are under `target/v4-validation`, and screenshots are under `elementalchess-app/target/v4-visual`.
+- After the final promotion button color change, the 70 application tests passed again, and native desktop captures confirmed the open chooser at both ends of the board.

@@ -1,5 +1,10 @@
 # SRS Change Log — Elemental Chess
 
+## Implemented v4.0 revision
+
+- Local quick-play menu, bilingual General and Themes settings, six themed boards, game HUD, compact confirmations, result navigation, and destination-based promotion selection. See [SRS v4.0](SRS_v4.0.md).
+- An accepted Elemental promotion establishes a minimum ability cooldown of one after the ordinary turn boundary. A greater effective cooldown is preserved, including the Fire Dash cast cooldown.
+
 ## Implemented v3.2 baseline
 
 [SRS v3.2](SRS_v3.2.md) records the implemented desktop game. The entries below describe product changes across the development passes rather than historical Git checkpoints.

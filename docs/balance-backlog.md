@@ -20,3 +20,9 @@
 - Шахматные часы и контроль времени.
 - Противник под управлением ИИ.
 - Локальное сохранение и загрузка партий.
+
+## Deferred v4 design proposals
+
+- **FUT-01 — Story / Campaign Mode.** Consider an untimed single-player story mode with optional reduced animations. Skipping animation would preserve outcomes, legality, and progression. Narrative and campaign rules require separate approval.
+- **FUT-02 — Optional Interactive Tutorial.** Consider a menu entry for training with the existing abilities on a small board. Guidance would be confined to training.
+- **FUT-03 — Cinematic Game Finishes.** Explore optional piece-specific mate and stalemate sequences, preserving the engine result and the pace of local matches. The exact presentation requires separate approval.

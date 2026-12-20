@@ -1,14 +1,19 @@
 @startuml
-title ElementalChess v3.2 — Module dependencies
+title ElementalChess v4.0 — Module dependencies
 skinparam componentStyle rectangle
 
 package "elementalchess-app (Maven module)" {
+  [Navigation and SettingsView] as Navigation
+  [UiPreferences and packaged visual assets] as Resources
   [FXML, CSS and Canvas views] as UI
   [GameController and GameSession] as Session
   [Presentation projections and VFX] as Presentation
   UI --> Session : UI commands
   Session --> UI : committed snapshot and status
   UI --> Presentation : draw board, resources and material
+  Navigation --> UI : switch screen on one stage
+  Navigation --> Resources : apply preferences and themes
+  Presentation --> Resources : load cached images and fonts
 }
 
 package "elementalchess-engine (Maven module)" {

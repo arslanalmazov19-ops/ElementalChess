@@ -1,47 +1,28 @@
 # ElementalChess
 
-ElementalChess v3.2 — настольная игра для двух игроков за одним компьютером. При запуске открывается Classic Chess. Кнопка «Новая партия» позволяет выбрать классический или магический режим.
+ElementalChess v4.0 is a local two-player JavaFX desktop game. The main menu has direct entry to Classic Chess and Elemental Chess. The Elemental mode adds six elemental abilities, mana, and timed effects to the shared chess rules.
 
-- **Classic Chess.** Классические ходы, рокировка, взятие на проходе и превращение. Троекратное повторение позволяет заявить ничью, в том числе указав ход, который создаст третье повторение. Пятикратное повторение завершает партию автоматически.
-- **Elemental Chess.** Шесть стихий, мана, перезарядка и эффекты. Обе стороны начинают с 2 MP и получают по 1 MP в начале своих последующих ходов, до 6 MP. Третье повторение эквивалентной магической позиции завершает партию автоматически.
-- **Оба режима.** История, подсветка ходов и шаха, взятые фигуры, материальный перевес, сдача и ничья по соглашению. Предложение ничьей можно принять или отклонить в нижней части боковой панели. Обычный ход или способность получателя тоже считаются отказом.
+## Play and settings
 
-## Управление
+- Select a piece and destination with the mouse, or drag a piece directly. Right-click marks a square, and right-drag draws a Pixel Arrow. **Esc** clears annotations and cancels a pending action.
+- In Elemental Chess, **Q** or **Cast Ability** starts targeting. Press **Q** again or **Esc** to cancel before committing. The ability panel displays the available targets or follow-up actions, current cost, and actual cooldown.
+- Use Settings from the main menu or after a match to choose Russian or English, show or hide legal move dots, and select one of six board themes. Apply saves the choices locally. Back discards any unapplied edits.
+- The game confirms draw offers and resignations in the match panel. Match results offer a same-mode rematch, the main menu, and settings.
 
-- ЛКМ выбирает фигуру и цель. Фигуру также можно перетащить прямо на клетку назначения.
-- В магическом режиме выберите фигуру и нажмите **Q** или **Cast Ability**. После выбора цели Ice Freeze можно остаться на месте или сходить слоном. Для Self Thaw замороженная пешка также может остаться или продвинуться при наличии законного хода. **Esc** отменяет незавершённый выбор.
-- Щелчок ПКМ ставит или снимает метку клетки. Перетаскивание ПКМ рисует стрелку. Повтор между теми же клетками в том же направлении снимает стрелку. ЛКМ по доске, Escape, успешный ход и новая партия очищают аннотации.
+## Build and run
 
-## Модули
-
-| Модуль | Назначение |
-| --- | --- |
-| `elementalchess-engine` | Независимый модуль Java 21 с неизменяемыми снимками партии, проверкой ходов и тестами JUnit 5. |
-| `elementalchess-app` | Приложение JavaFX 21. Интерфейс передаёт запросы на ход движку и отображает принятый снимок партии в стиле Classic Pixel Chess. |
-
-Корневой `pom.xml` собирает оба модуля. Документация описывает [правила v3.2](docs/SRS_v3.2.md), [архитектуру](docs/SDD.md), [результаты и план проверки](docs/TestPlan.md), [изменения версий](docs/SRS_changelog.md) и [отложенные идеи](docs/balance-backlog.md). [SRS v1.0](docs/SRS_v1.md) и [SRS v2.0](docs/SRS_v2.md) сохранены для истории.
-
-## Сборка и запуск
-
-Установите JDK 21 и Maven. Проверьте через `mvn -version`, что Maven использует JDK 21. Maven загружает JavaFX и остальные зависимости при первой сборке.
-
-Из корня репозитория проверьте сборку и тесты обоих модулей.
+Set `JAVA_HOME` to JDK 21 and check it with `mvn -version`. From the repository root:
 
 ```powershell
 mvn clean verify
-```
-
-После проверки установите собранные модули в локальный репозиторий Maven и запустите приложение из корня.
-
-```powershell
 mvn -DskipTests install
 mvn -pl elementalchess-app javafx:run
 ```
 
-Тесты движка можно запустить отдельно, без JavaFX и графического дисплея.
+The installation command reuses the verified build without repeating its test suite. Themes, fonts, and piece art load locally from application resources.
 
-```powershell
-mvn -pl elementalchess-engine test
-```
+## Architecture and documentation
 
-Порядок работы с ветками и проверенными этапами описан в [инструкциях разработчика](AGENTS.md).
+`elementalchess-engine` owns chess rules, legal actions, outcome evaluation, and immutable game snapshots. `elementalchess-app` owns the JavaFX views, local preferences, input, and animation.
+
+[Requirements v4.0](docs/SRS_v4.0.md) · [Rules baseline v3.2](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Development workflow](AGENTS.md) · [Deferred work](docs/balance-backlog.md)
