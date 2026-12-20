@@ -61,11 +61,11 @@
                     <Button fx:id="castAbility" text="Cast Ability · Q" onAction="#toggleAbility" maxWidth="Infinity"/>
                 </VBox>
             </VBox>
-            <Label text="История ходов" styleClass="history-title"/>
+            <Label fx:id="historyHeading" text="История ходов" styleClass="history-title"/>
             <StackPane alignment="BOTTOM_CENTER" minHeight="34" VBox.vgrow="ALWAYS">
                 <ListView fx:id="history" accessibleText="История ходов" minHeight="34" styleClass="move-list">
                     <placeholder>
-                        <Label text="Ходов пока нет" styleClass="history-empty"/>
+                        <Label fx:id="historyEmpty" text="Ходов пока нет" styleClass="history-empty"/>
                     </placeholder>
                 </ListView>
                 <VBox fx:id="drawOfferCard" visible="false" maxHeight="-Infinity" spacing="5" styleClass="draw-offer-card">

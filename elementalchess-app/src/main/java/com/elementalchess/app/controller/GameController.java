@@ -1,5 +1,6 @@
 package com.elementalchess.app.controller;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.app.session.GameSession;
 import com.elementalchess.app.view.BoardView;
 import com.elementalchess.app.view.MagicVisuals;
@@ -45,10 +46,12 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 public final class GameController {
     private static final PseudoClass CHECK = PseudoClass.getPseudoClass("check");
@@ -56,6 +59,8 @@ public final class GameController {
     private static final PseudoClass MATE = PseudoClass.getPseudoClass("mate");
 
     private final GameSession session = new GameSession();
+    private Language language = Language.RU;
+    private final List<HistoryText> historyText = new ArrayList<>();
     private FadeTransition statusFade;
     private String feedback = "";
 
@@ -96,6 +101,9 @@ public final class GameController {
     private final Tooltip drawOfferHelp = new Tooltip();
     @FXML private Button resignGame;
     @FXML private CheckBox highlights;
+    @FXML private Label historyHeading;
+    @FXML private Label historyEmpty;
+    @FXML private Button newGame;
 
     @FXML
     private void initialize() {
@@ -118,16 +126,45 @@ public final class GameController {
                 setText(empty ? null : item);
             }
         });
+        setPreferences(Language.RU, true);
+    }
+
+    public void setPreferences(Language language, boolean dots) {
+        this.language = language;
+        highlights.setSelected(dots);
+        highlights.setText(language.text("Показывать доступные ходы", "Show legal move dots"));
+        historyHeading.setText(language.text("История ходов", "Move History"));
+        historyEmpty.setText(language.text("Ходов пока нет", "No moves yet"));
+        history.setAccessibleText(historyHeading.getText());
+        newGame.setText(language.text("Новая партия", "New Game"));
+        resignGame.setText(language.text("Сдаться", "Resign"));
+        claimDraw.setText(language.text("Заявить ничью", "Claim Draw"));
+        stayAbility.setText(language.text("Применить без хода", "Cast without moving"));
+        acceptDraw.setText(language.text("Принять", "Accept"));
+        declineDraw.setText(language.text("Отклонить", "Decline"));
+        materialDisplay.setLanguage(language);
+        whiteMana.setLanguage(language);
+        blackMana.setLanguage(language);
+        board.setLanguage(language);
+        history.getItems().setAll(historyText.stream().map(item -> language == Language.EN ? item.en() : item.ru()).toList());
         refreshBoard(false);
     }
+
+    private void addHistory(Function<Language, String> text) {
+        var entry = new HistoryText(text.apply(Language.RU), text.apply(Language.EN));
+        historyText.add(entry);
+        history.getItems().add(language == Language.EN ? entry.en() : entry.ru());
+    }
+
+    private record HistoryText(String ru, String en) { }
 
     @FXML
     private void restart() {
         var dialog = new Dialog<GameMode>();
-        dialog.setTitle("Новая партия");
-        dialog.setHeaderText("Выберите режим игры");
+        dialog.setTitle(language.text("Новая партия", "New Game"));
+        dialog.setHeaderText(language.text("Выберите режим игры", "Choose a game mode"));
         if (unfinished()) {
-            dialog.setContentText("Выбор режима завершит текущую партию.");
+            dialog.setContentText(language.text("Выбор режима завершит текущую партию.", "Selecting a mode ends this match."));
         }
         var classic = new ButtonType("Classic Chess", ButtonData.OTHER);
         var magic = new ButtonType("Elemental Chess", ButtonData.OK_DONE);
@@ -142,6 +179,7 @@ public final class GameController {
         session.restart(mode);
         feedback = "";
         resetStatusFade();
+        historyText.clear();
         history.getItems().clear();
         refreshBoard(false);
     }
@@ -160,17 +198,17 @@ public final class GameController {
         if (!session.canInteract()) {
             return;
         }
-        ButtonType confirm = new ButtonType("Сдаться", ButtonData.OK_DONE);
+        ButtonType confirm = new ButtonType(language.text("Сдаться", "Resign"), ButtonData.OK_DONE);
         var dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                "Игрок, чей ход, сдаёт партию. Победа будет присуждена сопернику.", confirm, ButtonType.CANCEL);
-        dialog.setTitle("Сдача партии");
-        dialog.setHeaderText("Подтвердить сдачу партии?");
+                language.text("Игрок, чей ход, сдаёт партию. Победа будет присуждена сопернику.", "The side to move resigns. The opponent wins."), confirm, ButtonType.CANCEL);
+        dialog.setTitle(language.text("Сдача партии", "Resignation"));
+        dialog.setHeaderText(language.text("Подтвердить сдачу партии?", "Resign this match?"));
         style(dialog);
         if (dialog.showAndWait().filter(confirm::equals).isPresent()) {
             session.resign();
             feedback = "";
             var state = session.state();
-            history.getItems().add("Сдача партии · " + resultScore(state));
+            addHistory(locale -> locale.text("Сдача партии · ", "Resignation · ") + resultScore(state));
             refreshBoard();
             Platform.runLater(() -> {
                 if (session.state() == state) {
@@ -185,9 +223,9 @@ public final class GameController {
         if (!unfinished()) {
             return true;
         }
-        ButtonType confirm = new ButtonType("Подтвердить", ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Отмена", ButtonData.CANCEL_CLOSE);
-        var dialog = new Alert(Alert.AlertType.CONFIRMATION, "Текущая партия будет завершена.", confirm, cancel);
+        ButtonType confirm = new ButtonType(language.text("Подтвердить", "Confirm"), ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(language.text("Отмена", "Cancel"), ButtonData.CANCEL_CLOSE);
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION, language.text("Текущая партия будет завершена.", "This ends the current match."), confirm, cancel);
         dialog.setTitle("ElementalChess");
         dialog.setHeaderText(title);
         style(dialog);
@@ -208,9 +246,7 @@ public final class GameController {
         } else if (event.getCode() == KeyCode.Q && !event.isAltDown() && !event.isShiftDown()
                 && !event.isControlDown() && !event.isMetaDown() && session.canInteract()
                 && session.state().mode() == GameMode.MAGIC) {
-            if (!session.casting()) {
-                toggleAbility();
-            }
+            toggleAbility();
             event.consume();
         }
     }
@@ -248,9 +284,9 @@ public final class GameController {
                 return;
             }
             var dialog = new ChoiceDialog<>(choices.keySet().iterator().next(), choices.keySet());
-            dialog.setTitle("Заявить ничью");
-            dialog.setHeaderText("Выберите ход, который повторил бы позицию в третий раз");
-            dialog.setContentText("Ход не будет сделан.");
+            dialog.setTitle(language.text("Заявить ничью", "Claim Draw"));
+            dialog.setHeaderText(language.text("Выберите ход, который повторил бы позицию в третий раз", "Choose a move that would repeat the position for the third time"));
+            dialog.setContentText(language.text("Ход не будет сделан.", "The move will remain unplayed."));
             style(dialog);
             intended = dialog.showAndWait().map(choices::get);
             if (intended.isEmpty()) {
@@ -259,8 +295,9 @@ public final class GameController {
         }
         if (session.claimDraw(intended)) {
             feedback = "";
-            history.getItems().add("Ничья по заявлению" + intended.map(move ->
-                    " (" + move.from().notation() + "–" + move.to().notation() + ")").orElse("") + " · ½–½");
+            String moveText = intended.map(move -> " (" + move.from().notation() + "–" + move.to().notation() + ")")
+                    .orElse("");
+            addHistory(locale -> locale.text("Ничья по заявлению", "Draw claim") + moveText + " · ½–½");
             history.scrollTo(history.getItems().size() - 1);
             refreshBoard();
             animateStatus();
@@ -305,13 +342,13 @@ public final class GameController {
         if (first == events.size()) return;
         for (int index = first; index < events.size(); index++) {
             var event = events.get(index);
-            String text = switch (event.kind()) {
-                case OFFERED -> sideName(event.sender()) + " предложили ничью";
-                case DECLINED -> sideName(event.sender().opponent()) + " отклонили ничью";
-                case DECLINED_BY_MOVE -> sideName(event.sender().opponent()) + " отклонили ничью ходом";
-                case ACCEPTED -> "Ничья по взаимному согласию · ½–½";
-            };
-            history.getItems().add(text);
+            addHistory(locale -> switch (event.kind()) {
+                case OFFERED -> locale.side(event.sender()) + locale.text(" предложили ничью", " offered a draw");
+                case DECLINED -> locale.side(event.sender().opponent()) + locale.text(" отклонили ничью", " declined the draw");
+                case DECLINED_BY_MOVE -> locale.side(event.sender().opponent())
+                        + locale.text(" отклонили ничью ходом", " declined the draw by playing");
+                case ACCEPTED -> locale.text("Ничья по взаимному согласию", "Draw by agreement") + " · ½–½";
+            });
         }
         if (!history.getItems().isEmpty()) {
             history.scrollTo(history.getItems().size() - 1);
@@ -330,7 +367,7 @@ public final class GameController {
         if (session.casting()) {
             boolean valid = session.abilityTargets().contains(square);
             var actions = session.chooseAbilityTarget(square);
-            feedback = valid ? "" : "Недопустимая цель. Выберите другую клетку или нажмите Esc.";
+            feedback = valid ? "" : language.text("Недопустимая цель. Выберите другую клетку или нажмите Esc.", "Illegal target. Choose another square or press Esc.");
             if (actions.isEmpty()) {
                 refreshBoard();
             } else {
@@ -383,8 +420,8 @@ public final class GameController {
     private void choosePromotion(List<? extends Action> actions) {
         var before = session.state();
         var dialog = new Dialog<Action>();
-        dialog.setTitle("Превращение пешки");
-        dialog.setHeaderText("Выберите фигуру");
+        dialog.setTitle(language.text("Превращение пешки", "Pawn promotion"));
+        dialog.setHeaderText(language.text("Выберите фигуру", "Choose a piece"));
         var choices = new LinkedHashMap<ButtonType, Action>();
         var pane = dialog.getDialogPane();
         var side = before.position().activeColor();
@@ -398,7 +435,7 @@ public final class GameController {
             pane.getButtonTypes().add(choice);
             ((Button) pane.lookupButton(choice)).setGraphic(PieceSprites.icon(new Piece(promotion, side), 30));
         }
-        pane.getButtonTypes().add(new ButtonType("Отмена", ButtonData.CANCEL_CLOSE));
+        pane.getButtonTypes().add(new ButtonType(language.text("Отмена", "Cancel"), ButtonData.CANCEL_CLOSE));
         dialog.setResultConverter(choices::get);
         style(dialog);
         var picked = dialog.showAndWait();
@@ -424,7 +461,7 @@ public final class GameController {
         var result = session.submitAnimated(action);
         if (!result.accepted()) {
             board.returnHeldPiece();
-            feedback = "Действие отклонено. Выберите другую клетку.";
+            feedback = language.text("Действие отклонено. Выберите другую клетку.", "Action rejected. Choose another square.");
             refreshBoard();
             return;
         }
@@ -433,7 +470,7 @@ public final class GameController {
         MoveRecord played = moves.getLast();
         board.clearAnnotations();
         appendDrawEvents(before, result.state());
-        history.getItems().add(formatMove(played, result.state()));
+        addHistory(locale -> formatMove(played, result.state(), locale));
         history.scrollTo(history.getItems().size() - 1);
         refreshBoard();
         board.animateAction(before, result.state(), played, () -> {
@@ -466,7 +503,7 @@ public final class GameController {
             }
         }
         board.show(state, session.selected(), targets, session.targetingAbility(),
-                highlights.isSelected() ? session.abilityTargets() : Set.of(), session.firstLanding().orElse(null));
+                session.abilityTargets(), session.firstLanding().orElse(null));
         refreshControls(animateMana);
     }
 
@@ -478,13 +515,13 @@ public final class GameController {
         visible(claimDraw, !magic);
         claimDraw.setDisable(!session.canClaimCurrentDraw() && session.prospectiveDrawMoves().isEmpty());
         gamePanel.pseudoClassStateChanged(PseudoClass.getPseudoClass("magical"), magic);
-        modeSubtitle.setText("Локальная партия · " + (magic ? "Elemental Chess" : "Classic Chess"));
+        modeSubtitle.setText(language.text("Локальная партия · ", "Local match · ") + (magic ? language.text("Стихийные шахматы", "Elemental Chess") : language.text("Классические шахматы", "Classic Chess")));
         resignGame.setDisable(!session.canInteract());
         refreshDrawOffer(state);
         if (magic) {
             Color active = state.position().activeColor();
-            whiteMana.show("Белые", state.mana(Color.WHITE), active == Color.WHITE, animateMana);
-            blackMana.show("Чёрные", state.mana(Color.BLACK), active == Color.BLACK, animateMana);
+            whiteMana.show(language.side(Color.WHITE), state.mana(Color.WHITE), active == Color.WHITE, animateMana);
+            blackMana.show(language.side(Color.BLACK), state.mana(Color.BLACK), active == Color.BLACK, animateMana);
             refreshAbilityPanel();
         }
         Outcome outcome = state.outcome();
@@ -494,17 +531,17 @@ public final class GameController {
         statusPanel.pseudoClassStateChanged(DRAW, finished && winner.isEmpty());
         statusPanel.pseudoClassStateChanged(MATE, winner.isPresent());
         status.setText(switch (outcome) {
-            case ONGOING -> "Ходят " + sideName(state.position().activeColor())
-                    + (state.checkedKing().isPresent() ? "\nШах!" : "");
-            case CHECKMATE -> "Мат. Победили " + sideName(winner.orElseThrow());
-            case RESIGNATION -> "Сдача партии. Победили " + sideName(winner.orElseThrow());
-            case STALEMATE -> "Пат — ничья";
-            case BARE_KINGS -> "Ничья · два короля";
-            case REPETITION -> "Ничья · пятикратное повторение";
-            case THREEFOLD_REPETITION -> "Draw — Threefold Repetition";
-            case CLAIMED_REPETITION -> "Ничья по заявлению · троекратное повторение";
-            case MUTUAL_AGREEMENT -> "Draw — Mutual Agreement";
-            case QUIET_LIMIT -> "Ничья · 150 полуходов";
+            case ONGOING -> language.text("Ходят ", "To move: ") + sideName(state.position().activeColor())
+                    + (state.checkedKing().isPresent() ? language.text("\nШах!", "\nCheck!") : "");
+            case CHECKMATE -> language.text("Мат. Победили ", "Checkmate. Winner: ") + sideName(winner.orElseThrow());
+            case RESIGNATION -> language.text("Сдача партии. Победили ", "Resignation. Winner: ") + sideName(winner.orElseThrow());
+            case STALEMATE -> language.text("Пат — ничья", "Draw — Stalemate");
+            case BARE_KINGS -> language.text("Ничья · два короля", "Draw — Bare Kings");
+            case REPETITION -> language.text("Ничья · пятикратное повторение", "Draw — Fivefold Repetition");
+            case THREEFOLD_REPETITION -> language.text("Ничья — троекратное повторение", "Draw — Threefold Repetition");
+            case CLAIMED_REPETITION -> language.text("Ничья по заявлению · троекратное повторение", "Draw claim — Threefold Repetition");
+            case MUTUAL_AGREEMENT -> language.text("Ничья по взаимному согласию", "Draw — Mutual Agreement");
+            case QUIET_LIMIT -> language.text("Ничья · 150 полуходов", "Draw — 150 Half-Moves");
         });
         score.setText(finished ? resultScore(state) : "");
         visible(score, finished);
@@ -516,17 +553,17 @@ public final class GameController {
         int remaining = state.drawOffers().remaining(active);
         offerDraw.setDisable(!session.canOfferDraw());
         boolean blocked = remaining == 0 && state.outcome() == Outcome.ONGOING;
-        offerDraw.setText(blocked ? "Лимит ничьих исчерпан"
-                : pending.filter(active::equals).isPresent() ? "Предложение отправлено" : "Предложить ничью");
-        drawOfferHelp.setText(pending.isPresent() ? "Предложение ничьей уже отправлено"
-                : blocked ? "Лимит восстановится, если соперник предложит ничью" : "Осталось предложений: " + remaining);
+        offerDraw.setText(blocked ? language.text("Лимит ничьих исчерпан", "Draw offer limit reached")
+                : pending.filter(active::equals).isPresent() ? language.text("Предложение отправлено", "Offer pending") : language.text("Предложить ничью", "Offer Draw"));
+        drawOfferHelp.setText(pending.isPresent() ? language.text("Предложение ничьей уже отправлено", "A draw offer is pending")
+                : blocked ? language.text("Лимит восстановится, если соперник предложит ничью", "An opposing offer restores your allowance") : language.text("Осталось предложений: ", "Offers remaining: ") + remaining);
         offerDraw.setAccessibleHelp(drawOfferHelp.getText());
         boolean offeredToActive = pending.filter(side -> side != active).isPresent();
         drawOfferCard.setVisible(offeredToActive);
         acceptDraw.setDisable(!session.canAnswerDraw());
         declineDraw.setDisable(!session.canAnswerDraw());
         if (offeredToActive) {
-            drawOfferText.setText(sideName(pending.orElseThrow()) + " предложили ничью");
+            drawOfferText.setText(sideName(pending.orElseThrow()) + language.text(" предложили ничью", " offered a draw"));
         }
     }
 
@@ -537,42 +574,42 @@ public final class GameController {
         visible(abilityHint, status.isEmpty());
         visible(abilityDetails, status.isPresent());
         if (status.isEmpty()) {
-            abilityHint.setText(session.state().outcome() == Outcome.ONGOING ? "Выберите свою фигуру" : "Партия завершена");
+            abilityHint.setText(session.state().outcome() == Outcome.ONGOING ? language.text("Выберите свою фигуру", "Select one of your pieces") : language.text("Партия завершена", "Match finished"));
             return;
         }
         var selected = status.orElseThrow();
         var ability = selected.ability();
         abilityPiece.setText(pieceName(ability.pieceType()));
-        abilityName.setText(ability.displayName());
+        abilityName.setText(language.ability(ability));
         abilityName.setTextFill(MagicVisuals.color(ability));
         MagicVisuals.drawSymbol(abilityGlyph, ability, session.state().position().activeColor());
-        abilityDescription.setText(MagicVisuals.description(ability));
+        abilityDescription.setText(MagicVisuals.description(ability, language));
         int balance = session.state().mana(session.state().position().activeColor());
-        String preview = selected.available() ? "\nПосле применения: " + (balance - ability.manaCost()) : "";
+        String preview = selected.available() ? language.text("\nПосле применения: ", "\nAfter casting: ") + (balance - ability.manaCost()) : "";
         String cooldown = selected.remainingCooldown() > 0
                 ? selected.remainingCooldown() + " / " + ability.cooldown() : Integer.toString(ability.cooldown());
-        abilityResources.setText("Мана " + ability.manaCost() + " · Перезарядка " + cooldown + preview);
-        abilityResources.setAccessibleText("Стоимость маны " + ability.manaCost()
-                + ". Перезарядка " + ability.cooldown() + " ходов. Осталось " + selected.remainingCooldown() + preview);
+        abilityResources.setText(language.text("Мана ", "Mana ") + ability.manaCost() + language.text(" · Перезарядка ", " · Cooldown ") + cooldown + preview);
+        abilityResources.setAccessibleText(language.text("Стоимость маны ", "Mana cost ") + ability.manaCost()
+                + language.text(". Перезарядка ", ". Cooldown ") + ability.cooldown() + language.text(" ходов. Осталось ", " turns. Remaining ") + selected.remainingCooldown() + preview);
         if (!feedback.isEmpty()) {
             abilityStatus.setText(feedback);
         } else if (session.casting()) {
             if (ability == Ability.ICE_FREEZE) {
-                abilityStatus.setText(session.firstLanding().map(square -> "Цель " + square.notation()
-                        + (session.stayAction().isPresent() ? ". Можно остаться или сходить слоном."
-                                : ". Выберите ход этим слоном.")).orElse("Выберите цель для ледяного снаряда"));
+                abilityStatus.setText(session.firstLanding().map(square -> language.text("Цель ", "Target ") + square.notation()
+                        + (session.stayAction().isPresent() ? language.text(". Можно остаться или сходить слоном.", ". Stay or move with the bishop.")
+                                : language.text(". Выберите ход этим слоном.", ". Choose a move for this bishop."))).orElse(language.text("Выберите цель для ледяного снаряда", "Select a target for Ice Freeze")));
             } else if (ability == Ability.SELF_THAW) {
-                abilityStatus.setText("Выберите клетку для хода пешки или останьтесь на месте.");
+                abilityStatus.setText(language.text("Выберите клетку для хода пешки или останьтесь на месте.", "Choose a square for the pawn or stay in place."));
             } else {
-                abilityStatus.setText(session.choosingFirstLanding() ? "Выберите первую посадку"
-                        : session.firstLanding().isPresent() ? "Первая посадка " + session.firstLanding().orElseThrow().notation()
-                                + ". Выберите вторую." : "Выберите цель на доске");
+                abilityStatus.setText(session.choosingFirstLanding() ? language.text("Выберите первую посадку", "Choose the first landing")
+                        : session.firstLanding().isPresent() ? language.text("Первая посадка ", "First landing ") + session.firstLanding().orElseThrow().notation()
+                                + language.text(". Выберите вторую.", ". Choose the second.") : language.text("Выберите цель на доске", "Choose a target on the board"));
             }
         } else {
-            abilityStatus.setText(selected.available() ? "Доступна" : String.join(" · ",
-                    selected.reasons().stream().map(GameController::abilityReason).toList()));
+            abilityStatus.setText(selected.available() ? language.text("Доступна", "Ready") : String.join(" · ",
+                    selected.reasons().stream().map(this::abilityReason).toList()));
         }
-        castAbility.setText(session.casting() ? "Отменить · Esc" : "Cast Ability · Q");
+        castAbility.setText(session.casting() ? language.text("Отменить · Esc", "Cancel · Esc") : language.text("Применить · Q", "Cast Ability · Q"));
         castAbility.setDisable(!session.canInteract() || (!selected.available() && !session.casting()));
     }
 
@@ -593,6 +630,10 @@ public final class GameController {
     }
 
     static String formatMove(MoveRecord record, GameState state) {
+        return formatMove(record, state, Language.RU);
+    }
+
+    static String formatMove(MoveRecord record, GameState state, Language language) {
         int number = (state.history().size() + 1) / 2;
         String prefix = number + (record.piece().color() == Color.WHITE ? ". " : "… ");
         String separator = record.capture().isPresent() ? "×" : "–";
@@ -603,43 +644,43 @@ public final class GameController {
         } else {
             body = switch (record.action()) {
                 case Move move -> move.from().notation() + separator + move.to().notation();
-                case AbilityAction cast -> formatCast(record, cast);
+                case AbilityAction cast -> formatCast(record, cast, language);
             };
         }
         String impact = record.impact().map(event -> switch (event.kind()) {
-            case SHIELD_BROKEN -> " · щит разрушен";
-            case COLLISION -> " · щит поглотил удар и исчез · оглушение "
+            case SHIELD_BROKEN -> language.text(" · щит разрушен", " · shield shattered");
+            case COLLISION -> language.text(" · щит поглотил удар и исчез · оглушение ", " · shield absorbed the strike and shattered · stun ")
                     + record.movement().map(Move::to).orElse(record.origin()).notation();
         }).orElse("");
         String promotion = record.movement().flatMap(Move::promotion).map(type -> "=" + switch (type) {
-            case QUEEN -> "Ф";
-            case ROOK -> "Л";
-            case BISHOP -> "С";
-            case KNIGHT -> "Кн";
+            case QUEEN -> language.text("Ф", "Q");
+            case ROOK -> language.text("Л", "R");
+            case BISHOP -> language.text("С", "B");
+            case KNIGHT -> language.text("Кн", "N");
             default -> throw new IllegalArgumentException("Invalid promotion: " + type);
         }).orElse("");
-        String expiration = record.expiredShields().isEmpty() ? "" : " · щит истёк "
+        String expiration = record.expiredShields().isEmpty() ? "" : language.text(" · щит истёк ", " · shield expired ")
                 + String.join(", ", record.expiredShields().stream().map(Square::notation).toList());
         String check = state.outcome() == Outcome.CHECKMATE ? "#" : state.checkedKing().isPresent() ? "+" : "";
         String result = switch (state.outcome()) {
             case ONGOING -> "";
-            case STALEMATE -> " · пат " + resultScore(state);
-            case THREEFOLD_REPETITION -> " · Draw — Threefold Repetition " + resultScore(state);
+            case STALEMATE -> language.text(" · пат ", " · stalemate ") + resultScore(state);
+            case THREEFOLD_REPETITION -> language.text(" · ничья — троекратное повторение ", " · Draw — Threefold Repetition ") + resultScore(state);
             default -> " · " + resultScore(state);
         };
         return prefix + body + promotion + impact + check + expiration + result;
     }
 
-    private static String formatCast(MoveRecord record, AbilityAction cast) {
-        String prefix = cast.ability().displayName() + " " + record.origin().notation();
+    private static String formatCast(MoveRecord record, AbilityAction cast, Language language) {
+        String prefix = language.ability(cast.ability()) + " " + record.origin().notation();
         if (cast.ability() == Ability.SELF_THAW && record.movement().isEmpty()) {
-            return prefix + " · на месте";
+            return prefix + language.text(" · на месте", " · stationary");
         }
         String path = cast.intermediate().map(square -> "→" + square.notation()).orElse("")
                 + (record.capture().isPresent() && cast.followUp().isEmpty() ? "×" : "→") + cast.target().notation();
         if (cast.ability() == Ability.ICE_FREEZE && record.impact().isEmpty()) {
-            return prefix + path + cast.followUp().map(square -> (record.capture().isPresent() ? " · слон ×" : " · слон →")
-                    + square.notation()).orElse(" · на месте");
+            return prefix + path + cast.followUp().map(square -> (record.capture().isPresent() ? language.text(" · слон ×", " · bishop ×") : language.text(" · слон →", " · bishop →"))
+                    + square.notation()).orElse(language.text(" · на месте", " · stationary"));
         }
         return prefix + path;
     }
@@ -653,31 +694,24 @@ public final class GameController {
         node.setManaged(shown);
     }
 
-    private static String abilityReason(AbilityStatus.Reason reason) {
+    private String abilityReason(AbilityStatus.Reason reason) {
         return switch (reason) {
-            case NOT_IMPLEMENTED -> "Способность отключена в этом режиме";
-            case GAME_OVER -> "Партия завершена";
-            case WRONG_TURN -> "Ход соперника";
-            case INSUFFICIENT_MANA -> "Недостаточно маны";
-            case COOLDOWN -> "Идёт перезарядка";
-            case FROZEN -> "Фигура заморожена";
-            case STUNNED -> "Фигура оглушена";
-            case NO_LEGAL_TARGETS -> "Нет допустимых целей";
+            case NOT_IMPLEMENTED -> language.text("Способность отключена в этом режиме", "Ability unavailable in this mode");
+            case GAME_OVER -> language.text("Партия завершена", "Match finished");
+            case WRONG_TURN -> language.text("Ход соперника", "Opposing side to move");
+            case INSUFFICIENT_MANA -> language.text("Недостаточно маны", "Insufficient mana");
+            case COOLDOWN -> language.text("Идёт перезарядка", "On cooldown");
+            case FROZEN -> language.text("Фигура заморожена", "Piece is frozen");
+            case STUNNED -> language.text("Фигура оглушена", "Piece is stunned");
+            case NO_LEGAL_TARGETS -> language.text("Нет допустимых целей", "No legal targets");
         };
     }
 
-    private static String pieceName(Type type) {
-        return switch (type) {
-            case QUEEN -> "Ферзь";
-            case ROOK -> "Ладья";
-            case BISHOP -> "Слон";
-            case KNIGHT -> "Конь";
-            case KING -> "Король";
-            case PAWN -> "Пешка";
-        };
+    private String pieceName(Type type) {
+        return language.piece(type);
     }
 
-    private static String sideName(Color color) {
-        return color == Color.WHITE ? "белые" : "чёрные";
+    private String sideName(Color color) {
+        return language.side(color);
     }
 }

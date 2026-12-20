@@ -40,6 +40,10 @@ public final class PieceSprites {
         return view;
     }
 
+    public static Image imageFor(Piece piece) {
+        return image(piece);
+    }
+
     static void draw(GraphicsContext graphics, Piece piece, double x, double y, double size) {
         graphics.drawImage(image(piece), x, y, size, size);
     }

@@ -1,5 +1,6 @@
 package com.elementalchess.app.view;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.Piece;
 import com.elementalchess.engine.model.Piece.Color;
@@ -21,6 +22,7 @@ public final class MaterialDisplay extends Canvas {
     private static final javafx.scene.paint.Color TEXT = javafx.scene.paint.Color.web("#CCD6E2");
     private static final javafx.scene.paint.Color ACCENT = javafx.scene.paint.Color.web("#9FD6B9");
     private MaterialSummary summary;
+    private Language language = Language.RU;
 
     public MaterialDisplay() {
         super(150, 36);
@@ -33,12 +35,17 @@ public final class MaterialDisplay extends Canvas {
         summary = data;
         var g = getGraphicsContext2D();
         g.clearRect(0, 0, getWidth(), getHeight());
-        String white = drawRow(g, "Белые", Color.BLACK, data.white(), 0);
-        String black = drawRow(g, "Чёрные", Color.WHITE, data.black(), 18);
-        setAccessibleText("Взятые фигуры. " + white + ". " + black + ".");
+        String white = drawRow(g, language.side(Color.WHITE), Color.BLACK, data.white(), 0);
+        String black = drawRow(g, language.side(Color.BLACK), Color.WHITE, data.black(), 18);
+        setAccessibleText(language.text("Взятые фигуры. ", "Captured pieces. ") + white + ". " + black + ".");
     }
 
-    private static String drawRow(GraphicsContext g, String side, Color enemy, MaterialSummary.Side data, int y) {
+    public void setLanguage(Language language) {
+        this.language = language;
+        summary = null;
+    }
+
+    private String drawRow(GraphicsContext g, String side, Color enemy, MaterialSummary.Side data, int y) {
         g.setTextAlign(TextAlignment.LEFT);
         g.setFont(LABEL);
         g.setFill(TEXT);
@@ -57,7 +64,7 @@ public final class MaterialDisplay extends Canvas {
                 g.fillText(Integer.toString(count), x + 14, y + 15);
             }
             x += count > 1 ? 19 : 16;
-            descriptions.add(pieceLabel(type) + " ×" + count);
+            descriptions.add(language.piece(type).toLowerCase(java.util.Locale.ROOT) + " ×" + count);
         }
         if (descriptions.isEmpty()) {
             g.fillText("—", x + 1, y + 12);
@@ -69,18 +76,7 @@ public final class MaterialDisplay extends Canvas {
             g.setFill(ACCENT);
             g.fillText(advantage, 149, y + 12);
         }
-        return side + " — " + (descriptions.isEmpty() ? "без взятий" : String.join(", ", descriptions))
-                + (advantage.isEmpty() ? "" : ", преимущество " + advantage);
-    }
-
-    private static String pieceLabel(Type type) {
-        return switch (type) {
-            case PAWN -> "пешка";
-            case KNIGHT -> "конь";
-            case BISHOP -> "слон";
-            case ROOK -> "ладья";
-            case QUEEN -> "ферзь";
-            case KING -> "король";
-        };
+        return side + " — " + (descriptions.isEmpty() ? language.text("без взятий", "no captures") : String.join(", ", descriptions))
+                + (advantage.isEmpty() ? "" : language.text(", преимущество ", ", advantage ") + advantage);
     }
 }

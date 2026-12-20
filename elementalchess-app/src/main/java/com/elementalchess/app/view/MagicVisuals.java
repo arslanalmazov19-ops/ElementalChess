@@ -1,5 +1,6 @@
 package com.elementalchess.app.view;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.Piece;
 import javafx.scene.canvas.Canvas;
@@ -27,7 +28,18 @@ public final class MagicVisuals {
         };
     }
 
-    public static String description(Ability ability) {
+    public static String description(Ability ability, Language language) {
+        if (language == Language.EN) {
+            return switch (ability) {
+                case FIRE_DASH -> "Advance the pawn two empty squares.";
+                case SELF_THAW -> "Thaw this pawn. Stay in place or make a legal forward move.";
+                case DOUBLE_JUMP -> "Two knight jumps. Capture only on the second landing.";
+                case TELEPORTATION -> "Teleport the queen to an empty square within two squares.";
+                case PIERCING_STRIKE -> "Pass through one ally in a straight line to capture.";
+                case ICE_FREEZE -> "Freeze a target diagonally, then stay or move with the bishop. Against a shield, shatter it and stay.";
+                case ROYAL_SHIELD -> "Absorb one strike within two opposing turns. Ends on movement or casting.";
+            };
+        }
         return switch (ability) {
             case FIRE_DASH -> "Рывок пешки на две свободные клетки вперёд.";
             case SELF_THAW -> "Пешка снимает свою заморозку. Можно остаться или сходить вперёд по обычным правилам.";

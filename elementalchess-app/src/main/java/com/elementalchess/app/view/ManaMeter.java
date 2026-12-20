@@ -1,5 +1,6 @@
 package com.elementalchess.app.view;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.engine.model.Mana;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -22,6 +23,7 @@ public final class ManaMeter extends VBox {
     private final Canvas bar = new Canvas(Mana.MAXIMUM * STEP - 2, 9);
     private final SimpleDoubleProperty displayed = new SimpleDoubleProperty();
     private Timeline change;
+    private Language language = Language.RU;
     private int value = -1;
 
     public ManaMeter() {
@@ -33,7 +35,8 @@ public final class ManaMeter extends VBox {
 
     public void show(String player, int next, boolean active, boolean animate) {
         label.setText(player + "  " + next + " / " + Mana.MAXIMUM);
-        setAccessibleText("Мана. " + label.getText() + (active ? ". Текущий ход." : ""));
+        setAccessibleText(language.text("Мана. ", "Mana. ") + label.getText()
+                + (active ? language.text(". Текущий ход.", ". To move.") : ""));
         pseudoClassStateChanged(ACTIVE, active);
         if (animate && value == next) {
             return;
@@ -48,6 +51,10 @@ public final class ManaMeter extends VBox {
             displayed.set(next);
         }
         value = next;
+    }
+
+    public void setLanguage(Language language) {
+        this.language = language;
     }
 
     private void paint() {

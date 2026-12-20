@@ -1,5 +1,6 @@
 package com.elementalchess.app.controller;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.app.session.GameSession;
 import com.elementalchess.engine.api.GameEngine;
 import com.elementalchess.engine.api.GameState;
@@ -48,7 +49,9 @@ class MagicHistoryTest {
             assertTrue(session.submit(session.chooseAbilityTarget(at(turn.finalCell())).getFirst()).accepted());
             var state = session.state();
             var line = GameController.formatMove(state.history().getLast(), state);
-            assertTrue(line.contains(turn.ability().displayName()));
+            assertTrue(line.contains(Language.RU.ability(turn.ability())));
+            assertTrue(GameController.formatMove(state.history().getLast(), state, Language.EN)
+                    .contains(turn.ability().displayName()));
             String path = turn.from() + (turn.firstLanding() == null ? "" : "→" + turn.firstLanding())
                     + (turn.ability() == com.elementalchess.engine.model.Ability.PIERCING_STRIKE ? "×" : "→") + turn.to();
             assertTrue(line.contains(path), line);
@@ -73,6 +76,7 @@ class MagicHistoryTest {
         assertTrue(session.submit(knight).accepted());
         var state = session.state();
         assertEquals(pawn, state.readyPosition().pieceIdAt(at("b8")).orElseThrow());
-        assertTrue(GameController.formatMove(state.history().getLast(), state).contains("Fire Dash b6→b8=Кн"));
+        assertTrue(GameController.formatMove(state.history().getLast(), state).contains("Огненный рывок b6→b8=Кн"));
+        assertTrue(GameController.formatMove(state.history().getLast(), state, Language.EN).contains("Fire Dash b6→b8=N"));
     }
 }

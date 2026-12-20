@@ -412,7 +412,7 @@ public final class FxMagicSmoke {
                     } else {
                         key(KeyCode.Q);
                     }
-                    require(label("abilityName").getText().equals(turn.ability().displayName()), "selected spell label");
+                    require(label("abilityName").getText().equals(Language.RU.ability(turn.ability())), "selected spell label");
                     require(label("abilityResources").getText().contains("После применения:"), "remaining mana preview");
                     if (turn.ability() == DOUBLE_JUMP) {
                         require(label("abilityResources").getText().contains("Мана 4 · Перезарядка 4"), "knight balance");
@@ -559,7 +559,7 @@ public final class FxMagicSmoke {
             require(session.state().drawOffers().remaining(WHITE) == 2, "opposing offer resets exhausted allowance");
             button("acceptDraw").fire();
             require(session.state().outcome() == Outcome.MUTUAL_AGREEMENT
-                    && label("status").getText().equals("Draw — Mutual Agreement") && label("score").getText().equals("½–½"),
+                    && label("status").getText().equals("Ничья по взаимному согласию") && label("score").getText().equals("½–½"),
                     "mutual draw result");
             require(history().getItems().getLast().toString().contains("по взаимному согласию"), "mutual draw history");
             require(!scene.lookup("#drawOfferCard").isVisible(), "end removes offer card");
@@ -651,7 +651,7 @@ public final class FxMagicSmoke {
         var terminal = magic;
         fx(() -> {
             loadFixture(terminal);
-            require(label("status").getText().equals("Draw — Threefold Repetition")
+            require(label("status").getText().equals("Ничья — троекратное повторение")
                     && !button("claimDraw").isVisible(), "automatic magical repetition display");
             require(board.getChildrenUnmodifiable().size() == 2, "effects reuse the board and drag canvases");
             return null;

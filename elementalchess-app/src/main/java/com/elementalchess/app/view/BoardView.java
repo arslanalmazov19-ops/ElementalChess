@@ -1,5 +1,6 @@
 package com.elementalchess.app.view;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.Effect.Kind;
@@ -60,6 +61,7 @@ public final class BoardView extends Region {
     private final Canvas canvas = new Canvas();
     private final Canvas floating = new Canvas();
     private VisualAssets.Theme theme;
+    private Language language = Language.RU;
     private final BoardAnnotations annotations = new BoardAnnotations();
     private Position position;
     private Square selected;
@@ -103,6 +105,10 @@ public final class BoardView extends Region {
     public void setTheme(VisualAssets.Theme theme) {
         this.theme = theme;
         repaint();
+    }
+
+    public void setLanguage(Language language) {
+        this.language = language;
     }
 
     public void setMoveHandlers(Consumer<Square> click, Predicate<Square> beginDrag, BiConsumer<Square, Square> drop) {
@@ -218,8 +224,9 @@ public final class BoardView extends Region {
         lastRecord = history.isEmpty() ? null : history.getLast();
         previous = lastRecord == null ? null : lastRecord.movement().orElse(null);
         magic = BoardMagic.from(state);
-        String effects = magic.accessibleDescription();
-        setAccessibleText("Шахматная доска. Белые фигуры снизу." + (effects.isEmpty() ? "" : " " + effects + "."));
+        String effects = magic.accessibleDescription(language);
+        setAccessibleText(language.text("Шахматная доска. Белые фигуры снизу.", "Chessboard. White is at the bottom.")
+                + (effects.isEmpty() ? "" : " " + effects + "."));
         Square checkedKing = state.checkedKing().orElse(null);
         if (!Objects.equals(this.checkedKing, checkedKing)) {
             stopCheckPulse();

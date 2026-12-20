@@ -1,5 +1,6 @@
 package com.elementalchess.app.view;
 
+import com.elementalchess.app.Language;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.Effect;
@@ -69,16 +70,20 @@ record BoardMagic(Set<Square> walls, Map<Square, Mark> pieces) {
     }
 
     String accessibleDescription() {
+        return accessibleDescription(Language.RU);
+    }
+
+    String accessibleDescription(Language language) {
         var text = new ArrayList<String>();
-        walls.stream().map(Square::notation).sorted().forEach(square -> text.add(square + " — стена"));
+        walls.stream().map(Square::notation).sorted().forEach(square -> text.add(square + language.text(" — стена", " — wall")));
         pieces.entrySet().stream().sorted(java.util.Comparator.comparing(entry -> entry.getKey().notation()))
                 .forEach(entry -> {
                     String square = entry.getKey().notation();
                     Mark mark = entry.getValue();
-                    if (mark.effects().contains(Kind.FREEZE)) text.add(square + " — заморозка: " + mark.durations().get(Kind.FREEZE));
-                    if (mark.effects().contains(Kind.SHIELD)) text.add(square + " — щит: " + mark.durations().get(Kind.SHIELD));
-                    if (mark.effects().contains(Kind.STUN)) text.add(square + " — оглушение: " + mark.durations().get(Kind.STUN));
-                    if (mark.cooldown() > 0) text.add(square + " — перезарядка " + mark.cooldown());
+                    if (mark.effects().contains(Kind.FREEZE)) text.add(square + language.text(" — заморозка: ", " — freeze: ") + mark.durations().get(Kind.FREEZE));
+                    if (mark.effects().contains(Kind.SHIELD)) text.add(square + language.text(" — щит: ", " — shield: ") + mark.durations().get(Kind.SHIELD));
+                    if (mark.effects().contains(Kind.STUN)) text.add(square + language.text(" — оглушение: ", " — stun: ") + mark.durations().get(Kind.STUN));
+                    if (mark.cooldown() > 0) text.add(square + language.text(" — перезарядка ", " — cooldown ") + mark.cooldown());
                 });
         return String.join(". ", text);
     }
