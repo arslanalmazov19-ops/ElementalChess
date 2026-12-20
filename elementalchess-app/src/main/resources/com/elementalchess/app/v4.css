@@ -103,7 +103,18 @@
     -fx-border-radius: 5;
     -fx-background-radius: 5;
 }
-.promotion-chooser .button { -fx-padding: 2; }
+.promotion-chooser .button {
+    -fx-padding: 2;
+    -fx-background-color: #30263f;
+    -fx-border-color: #736087;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+.promotion-chooser .button:focused, .promotion-chooser .button:hover {
+    -fx-background-color: #59456f;
+    -fx-border-color: #e2bdff;
+}
+.promotion-chooser .button:pressed { -fx-background-color: #413252; }
 .result-overlay { -fx-background-color: rgba(10, 7, 19, 0.50); }
 .result-card { -fx-padding: 17 26 20 26; }
 .result-score { -fx-font-size: 25px; -fx-font-weight: bold; }
