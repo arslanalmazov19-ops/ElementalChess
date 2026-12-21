@@ -1,6 +1,6 @@
-# Software Design Document — ElementalChess v4.0
+# Software Design Document — ElementalChess Capstone M4
 
-- **Baseline** — [SRS v3.2](SRS_v3.2.md)
+- **Baseline** — [SRS Capstone](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
 - **Scope** — Implemented two-player desktop application
 - **Evidence** — [Test plan and baseline](TestPlan.md)
 
@@ -10,10 +10,10 @@ The root Maven project aggregates two modules.
 
 | Module | Implementation and dependencies |
 | --- | --- |
-| `elementalchess-engine` | Java 21, pure game rules and immutable snapshots. Runtime classes depend on `java.base`. JUnit 5 is test-only. |
-| `elementalchess-app` | JavaFX 21 with FXML and CSS, depending on the engine. It owns pending interaction, animation and presentation. |
+| `elementalchess-engine` | Java 25, pure game rules and immutable snapshots. Runtime classes depend on `java.base`. JUnit 5 is test-only. |
+| `elementalchess-app` | JavaFX 25 with FXML and CSS, SQLite/JDBC and the engine. It owns interaction, animation, authentication and persistence. |
 
-The engine has packages for its public facade and snapshots (`api`), immutable rule values (`model`), movement, attack and ability rules (`rules`), and pure candidate simulation (`transition`). The JavaFX module has `controller`, `session` and `view` packages. The game has no persistence or networking layer.
+The engine has packages for its public facade and snapshots (`api`), immutable rule values (`model`), movement, attack and ability rules (`rules`), and pure candidate simulation (`transition`). The JavaFX module owns `controller`, `session`, `view`, `model`, `db` and `security` classes. SQLite persists local accounts and completed games. See the [storage diagram](uml/capstone-storage.puml).
 
 ## 2. Domain and public API
 
@@ -50,7 +50,7 @@ One accepted action produces one move record. `Impact` preserves the attempted t
 
 ## 5. Presentation and interaction
 
-`ElementalChessApplication` opens the quick-play menu. `Navigation` owns one stage and switches between the menu, settings, and the real `game.fxml`. Opening settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme, and legal-dot preference using local Java Preferences. The settings screen owns draft choices, and its theme thumbnails draw the same resource layers as the playing screen.
+`ElementalChessApplication` opens the local setup or login view. `Navigation` owns one stage and guards the menu and its authenticated routes. Opening settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme and legal-dot preference using local Java Preferences. Its theme thumbnails draw the same resource layers as the playing screen.
 
 `GameController` owns FXML interaction, bilingual history, confirmations, the anchored promotion popup, and result actions. `GameSession` holds the snapshot, caches ordinary actions and prospective claims, and filters complete ability candidates by pending selection. Q and Escape can clear a staged cast locally. Input unlock is guarded by the identity of the snapshot that initiated the animation.
 
@@ -60,12 +60,23 @@ The asset namespace has `menu/` for the library and control artwork, `themes/<id
 
 The main timelines retain their v3.2 durations. Elemental promotion adds a destination transformation of 270 ms, overlapping Fire Dash after the pawn reaches the destination. Classic promotion follows the ordinary move timeline. Scene disposal and restart clear the board's transient state and cancel pending overlays. Residual Fire Dash particles run outside the main input lock.
 
-## 6. Diagram index
+## 6. Accounts, archive and backup
+
+`LocalAccounts` issues a `Session` after verifying the password. It tracks failure count and deadline in `login_state`. The single worker serializes expensive local operations outside JavaFX. The process holds a profile file lock while the app is open. Every JDBC transaction opens its own connection, enables foreign keys and uses a try-with-resources boundary.
+
+`GameArchive` authorizes each request against the open database. A match ID remains stable until the player starts a new match. Saves insert the match and its moves atomically. `record_v1` stores named fields for piece identity, displacement, promotion, special ability targets, captures and shield impacts. A left join supports counts including zero-move matches. Game deletion cascades to moves.
+
+`PasswordHash` uses PBKDF2-HMAC-SHA-256. `PrivateFields` derives a key from an independent salt and stores Base64 IV + authenticated ciphertext in each private column. AES-GCM associated data binds the field, the account ID and the match UUID. Thread and session closure release plaintext views and clear the app's retained key buffer. JVM and provider objects follow their own memory lifetimes.
+
+`ProfileBackup` calls the SQLite driver's native backup API. Restore checks the candidate's version, schema, integrity and foreign keys on a staged file, then requests atomic replacement of the active database. The stage must be on the same filesystem, and active SQLite sidecars block replacement. Successful restore invalidates the session and displays login.
+
+## 7. Diagram index
 
 - [Class diagram](uml/class-diagram.puml)
 - [Component diagram](uml/component-diagram.puml)
 - [Sequence diagram — committing actions and negotiating](uml/sequence-diagram.puml)
 - [State diagram — gameplay, selection and draw offer](uml/state-diagram.puml)
 - [Use cases](uml/use-case.puml)
+- [Capstone storage and application tiers](uml/capstone-storage.puml)
 
 Deferred design directions are listed in the [development backlog](balance-backlog.md).

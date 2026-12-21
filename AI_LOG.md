@@ -44,4 +44,9 @@
 - Translated the four castling outcomes in the archived move history. `ArchiveTextTest` checked White and Black, kingside and queenside, in both languages. All four cases passed in the Java 25 release build.
 - Next: validate the generated installer on Windows, then link the publication and submission materials.
 
+### Requirements and design checkpoint
+
+- Recorded the academic release requirements in a new SRS while preserving the v3.2 rules and v4.0 interface baselines. Updated the design and added a storage diagram covering the FXML app, session, SQLite relationships and backup.
+- Checked the relative links in the changed design documents. Remaining: publish the verified build and the illustrated submission materials.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/

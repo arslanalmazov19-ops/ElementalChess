@@ -1,5 +1,9 @@
 # SRS Change Log — Elemental Chess
 
+## Capstone M4 academic delivery
+
+- [SRS v4.1 Capstone](SRS_v4.1_Capstone.md) adds required local accounts, an encrypted match archive, SQLite snapshots, larger v4 controls, Java 25 and Windows packaging.
+
 ## Implemented v4.0 revision
 
 - Local quick-play menu, bilingual General and Themes settings, six themed boards, game HUD, compact confirmations, result navigation, and destination-based promotion selection. See [SRS v4.0](SRS_v4.0.md).
