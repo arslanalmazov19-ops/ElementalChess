@@ -37,7 +37,7 @@ public final class LocalAccounts {
         try {
             String user = username.strip();
             if (user.isEmpty() || user.length() > 80 || user.indexOf(0) >= 0) return Reply.of(Status.USERNAME);
-            if (password.length < 8) return Reply.of(Status.PASSWORD_LENGTH);
+            if (Character.codePointCount(password, 0, password.length) < 8) return Reply.of(Status.PASSWORD_LENGTH);
             if (!Arrays.equals(password, confirmation)) return Reply.of(Status.PASSWORD_MISMATCH);
             String verifier = PasswordHash.create(password);
             byte[] salt = PasswordHash.newSalt();

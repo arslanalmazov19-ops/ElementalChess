@@ -34,4 +34,9 @@
 - Checked the branch, index and existing drafts. Updated the repository workflow to use JDK 25 for Capstone M4, pair fixes with tests, keep the AI log current and verify the remote after each push.
 - Remaining: verify the account and archive corrections independently, complete Windows package validation, and publish the course materials and GitHub release.
 
+### Password length checkpoint
+
+- Account creation now counts Unicode code points. Four emoji occupy eight UTF-16 code units but fail the eight-character requirement.
+- `LocalAccountsTest` passed in the Java 25 release build with the new regression case. Next: publish the archive localization fix and finish installer acceptance.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/

@@ -30,6 +30,7 @@ class LocalAccountsTest {
             assertThrows(java.io.IOException.class, () -> new Database(file));
             assertEquals(LocalAccounts.Status.USERNAME, accounts.create(" ", password(), password()).status());
             assertEquals(PASSWORD_LENGTH, accounts.create(USERNAME, "short".toCharArray(), "short".toCharArray()).status());
+            assertEquals(PASSWORD_LENGTH, accounts.create(USERNAME, "🙂🙂🙂🙂".toCharArray(), "🙂🙂🙂🙂".toCharArray()).status());
             assertEquals(PASSWORD_MISMATCH, accounts.create(USERNAME, password(), "different".toCharArray()).status());
             char[] entered = password();
             assertEquals(CREATED, accounts.create(USERNAME, entered, password()).status());
