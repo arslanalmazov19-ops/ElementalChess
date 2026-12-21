@@ -101,6 +101,10 @@ final class ArchiveText {
             case "DECLINED" -> text("Отклонено", "Declined");
             case "DECLINED_BY_MOVE" -> text("Отклонено ходом", "Declined by move");
             case "ACCEPTED" -> text("Принято", "Accepted");
+            case "WHITE_SHORT" -> text("Короткая, белые", "White kingside");
+            case "WHITE_LONG" -> text("Длинная, белые", "White queenside");
+            case "BLACK_SHORT" -> text("Короткая, чёрные", "Black kingside");
+            case "BLACK_LONG" -> text("Длинная, чёрные", "Black queenside");
             default -> value.equals(value.toUpperCase(Locale.ROOT)) ? value.replace('_', ' ') : value;
         };
     }

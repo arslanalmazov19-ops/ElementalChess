@@ -39,4 +39,9 @@
 - Account creation now counts Unicode code points. Four emoji occupy eight UTF-16 code units but fail the eight-character requirement.
 - `LocalAccountsTest` passed in the Java 25 release build with the new regression case. Next: publish the archive localization fix and finish installer acceptance.
 
+### Archive localization checkpoint
+
+- Translated the four castling outcomes in the archived move history. `ArchiveTextTest` checked White and Black, kingside and queenside, in both languages. All four cases passed in the Java 25 release build.
+- Next: validate the generated installer on Windows, then link the publication and submission materials.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
