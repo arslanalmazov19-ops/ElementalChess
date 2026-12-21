@@ -49,4 +49,10 @@
 - Recorded the academic release requirements in a new SRS while preserving the v3.2 rules and v4.0 interface baselines. Updated the design and added a storage diagram covering the FXML app, session, SQLite relationships and backup.
 - Checked the relative links in the changed design documents. Remaining: publish the verified build and the illustrated submission materials.
 
+### Windows packaging checkpoint
+
+- The wrapper build passed 457 tests. All three JavaFX smoke scenarios passed and the engine JAR reported only `java.base`.
+- The final EXE installed to a disposable directory, created both shortcuts and started twice with the packaged Java 25 with external Java removed from PATH. Startup logs confirmed the FXML account controller and SQLite profile. Uninstall retained the temporary database.
+- The current Windows host has development JDKs, and the installed-launcher check did not drive the sign-in fields. The separate JavaFX scenario exercised interactive accounts, archive and restore. Remaining: verify on a separate clean Windows account and publish the GitHub asset and submission materials.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/

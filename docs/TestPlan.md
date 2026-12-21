@@ -1,20 +1,20 @@
 # Software Test Plan — ElementalChess
 
-- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS v4.0](SRS_v4.0.md), [SDD](SDD.md)
+- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [SDD](SDD.md)
 - **Baseline** — Approved v3.2 gameplay with automated evidence and a partially completed manual checklist
 
 ## 1. Automated verification
 
-Run from the repository root using Microsoft JDK 21. The recorded baseline used Microsoft JDK 21.0.13.1, Maven 3.10.2 and JavaFX 21.0.8 on Windows 11.
+Run from the repository root using JDK 25. Section 2 preserves the earlier JDK 21 baseline. Current delivery evidence is in the [M4 checklist](CAPSTONE_M4_CHECKLIST.md).
 
 ```powershell
-mvn -v
-mvn clean verify
+.\mvnw.cmd --version
+.\mvnw.cmd clean verify
 git diff --check
-jdeps --multi-release 21 -summary elementalchess-engine/target/elementalchess-engine-0.1.0-SNAPSHOT.jar
+jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.0.jar
 ```
 
-Expected engine dependency summary is `java.base`. The JavaFX module can be launched independently after `mvn -DskipTests install` installs the verified reactor artifacts.
+Expected engine dependency summary is `java.base`. Launch the JavaFX module after `mvnw.cmd -DskipTests install` installs the verified reactor artifacts.
 
 | Coverage | Main automated evidence |
 | --- | --- |
@@ -26,8 +26,16 @@ Expected engine dependency summary is `java.base`. The JavaFX module can be laun
 | Agreement, allowance reset and termination | `DrawAgreementTest`, `ResignationTest`, `FxMagicSmoke` |
 | Selection, cancellation, history, material, effect badges and annotations | `GameSessionTest`, `MagicGameSessionTest`, `MagicHistoryTest`, `MaterialSummaryTest`, `BoardMagicTest`, `BoardAnnotationsTest`, `FxMagicSmoke` |
 | Acceptance of generated actions against the public API | `RandomMagicGameTest` |
+| Local account, lockout, salts, session closure and authenticated encryption | `LocalAccountsTest` |
+| Archive CRUD, filters, JOIN, statistics, move records, FK and rollback | `GameArchiveTest` |
+| Complete backups, Unicode paths, rejection, session invalidation and restart | `ProfileBackupTest` |
+| Desktop navigation, themes, both languages and restore workflow | `FxDesignSmoke`, `FxCapstoneSmoke` |
 
 Rejected actions should preserve the original snapshot, including position, resources, effects, history and repetitions. Validate both a legal result and invalid attempts where the geometry or eligibility differs. Include ordinary and magical versions of affected special moves. The standalone JavaFX smoke harness supplements the headless application suite and is outside its JUnit count.
+
+### Windows package verification
+
+The 2026-12-22 release build passed 457 JUnit tests on Java 25.0.4.1. The three desktop smoke programs passed. The actual Windows EXE installed into a disposable directory and created both shortcuts. Two launches with external Java removed from PATH loaded the account FXML and the SQLite profile with the bundled Java runtime. Uninstall removed the test executable and retained its database. Interactive account entry was exercised through the desktop smoke on the same JavaFX app. A separate Windows machine or user account with no Java installation remains to be checked.
 
 ## 2. Recorded v3.2 baseline
 
