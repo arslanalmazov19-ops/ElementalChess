@@ -17,4 +17,21 @@
 - Prompt summary: Let a signed-in user select a destination for a consistent SQLite backup, confirm file replacement, and restore safely before returning to login.
 - Used the SQLite driver's native backup API. The initial implementation used a hard link to publish a new backup. Review found this unnecessary because the same-directory move without replacement already preserves an existing destination. Kept the move and the explicit overwrite confirmation. Temporary SQLite files tested backup/restore with a Unicode path, invalid files and archive recovery; the JavaFX smoke tested the screen, cancellation and re-login.
 
+## 2026-12-21 · Codex, GPT-6 · Windows installer
+
+- Prompt summary: Build the Java 25 Windows EXE with a bundled runtime and test it independently of a Java installation on PATH.
+- Correction: The first jpackage runtime did not include `java.scripting`. The installation and shortcuts succeeded, but loading the account FXML in the installed app raised `NoClassDefFoundError: javax/script/Bindings`. Checked the staged jars with `jdeps`, extended the runtime module list and rebuilt. The failing EXE was kept out of the public release.
+
+## 2026-12-22 · Codex, GPT-6 · Release checks and course materials
+
+- Prompt summary: Finish testing the runtime package, publish the verified installer, and prepare English submission materials with real screenshots and speaker notes.
+- Correction: jpackage produced a read-only EXE on Windows, causing Maven clean to fail when it tried to remove a previous staged EXE. The packaging script clears the generated file's read-only attribute before copying it. The separate release directory receives the new executable only after packaging succeeds.
+- The guide screenshots came from real JavaFX test runs with disposable profiles. Verified the 7-page guide and 9-slide deck. The screencast script leaves the student's recording, voice, and course submission to the student.
+
+## 2026-12-22 · Codex, GPT-6 · Smaller delivery checkpoints
+
+- Prompt summary: Resume the current M4 work and publish each independently tested fix or feature as a small, buildable commit. Record verification and remaining work without changing history or dates.
+- Checked the branch, index and existing drafts. Updated the repository workflow to use JDK 25 for Capstone M4, pair fixes with tests, keep the AI log current and verify the remote after each push.
+- Remaining: verify the account and archive corrections independently, complete Windows package validation, and publish the course materials and GitHub release.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
