@@ -2,9 +2,12 @@ package com.elementalchess.app;
 
 import com.elementalchess.app.controller.GameController;
 import com.elementalchess.app.db.Database;
+import com.elementalchess.app.db.GameArchive;
 import com.elementalchess.app.db.LocalAccounts;
 import com.elementalchess.app.db.Session;
+import com.elementalchess.app.model.Archive;
 import com.elementalchess.app.view.VisualAssets;
+import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.GameMode;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -14,6 +17,7 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.Image;
@@ -26,6 +30,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -38,6 +44,7 @@ final class Navigation {
     private Database database;
     private LocalAccounts accounts;
     private Session session;
+    private GameArchive archive;
     private AccountController accountView;
     private boolean closed;
 
@@ -71,6 +78,7 @@ final class Navigation {
         worker.run(() -> {
             database = new Database(profile);
             accounts = new LocalAccounts(database, Clock.systemUTC());
+            archive = new GameArchive(database);
             return accounts.needsSetup();
         }, this::showAccount, () -> showAccountLoading(language().text(
                 "Не удалось открыть локальный профиль. Закройте другие окна ElementalChess и повторите запуск.",
@@ -91,10 +99,11 @@ final class Navigation {
         var classic = menuButton("playClassic", language().text("Классические шахматы", "Classic Chess"), () -> showGame(GameMode.CLASSIC));
         var multiplayer = menuButton("multiplayer", language().text("Сетевая игра · скоро", "Multiplayer · Soon"), () -> { });
         multiplayer.setDisable(true);
+        var savedMatches = menuButton("gameArchive", language().text("Архив партий", "Game Archive"), this::showArchive);
         var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
         var logout = menuButton("logout", language().text("Выйти из аккаунта", "Log out"), this::logout);
         var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(7, title, ornament, magic, classic, multiplayer, prefs, logout, exit);
+        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, prefs, logout, exit);
         group.setAlignment(Pos.CENTER);
         VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
         VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
@@ -150,6 +159,7 @@ final class Navigation {
             Parent view = loader.load();
             game = loader.getController();
             game.setNavigation(this::showMenu, this::showSettings);
+            game.setArchiveAction(this::saveMatch);
             game.setTheme(settings.theme());
             game.setPreferences(language(), settings.dots());
             game.startGame(mode);
@@ -157,6 +167,40 @@ final class Navigation {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not load the game view", exception);
         }
+    }
+
+    private void showArchive() {
+        if (session == null) return;
+        try {
+            var loader = new FXMLLoader(Navigation.class.getResource("archive.fxml"));
+            Parent content = loader.load();
+            var controller = (ArchiveController) loader.getController();
+            controller.configure(language(), archive, session, worker, this::showMenu);
+            StackPane.setMargin(content, new Insets(16));
+            scene.setRoot(backdrop("menu/background.jpg", content, 0.48));
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not load the game archive", exception);
+        }
+    }
+
+    private void saveMatch(UUID matchId, GameState state) {
+        if (session == null || game == null) return;
+        var owner = session;
+        var controller = game;
+        var words = new ArchiveText(language());
+        var date = LocalDate.now();
+        var result = state.winner().map(color -> Archive.Result.valueOf(color.name())).orElse(Archive.Result.DRAW);
+        ArchiveDialog.show(scene.getWindow(), words, new Archive.Fields(words.mode(state.mode()) + " · " + date, "", ""),
+                null, words.result(result) + " · " + words.reason(state.outcome())).ifPresent(fields ->
+                worker.run(() -> archive.save(owner, matchId, date, state, fields),
+                        saved -> controller.markArchived(matchId), () -> notice(Alert.AlertType.ERROR, language().text(
+                                "Не удалось сохранить партию.", "The match could not be saved."))));
+    }
+
+    private void notice(Alert.AlertType type, String message) {
+        var alert = new Alert(type, message);
+        alert.initOwner(scene.getWindow());
+        alert.show();
     }
 
     private void showAccountLoading(String message) {

@@ -54,6 +54,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 public final class GameController {
@@ -126,10 +128,14 @@ public final class GameController {
     @FXML private Label resultReason;
     @FXML private Button resultMenu;
     @FXML private Button resultSettings;
+    @FXML private Button resultArchive;
     private Runnable pendingConfirmation;
     private Popup promotionPopup;
     private Runnable menu = () -> { };
     private Runnable settings = () -> { };
+    private BiConsumer<UUID, GameState> archive;
+    private UUID matchId;
+    private boolean savedToArchive;
 
     @FXML
     private void initialize() {
@@ -179,6 +185,7 @@ public final class GameController {
             }
         });
         setPreferences(Language.RU, true);
+        visible(resultArchive, false);
     }
 
     private void layoutResult() {
@@ -210,6 +217,7 @@ public final class GameController {
         historyEmpty.setText(language.text("Ходов пока нет", "No moves yet"));
         history.setAccessibleText(historyHeading.getText());
         newGame.setText(language.text("Новая партия", "New Game"));
+        labelArchiveButton();
         resultMenu.setText(language.text("Главное меню", "Main Menu"));
         resultSettings.setText(language.text("Настройки", "Settings"));
         cancelAction.setText(language.text("Отмена", "Cancel"));
@@ -272,6 +280,30 @@ public final class GameController {
         this.settings = settings;
     }
 
+    public void setArchiveAction(BiConsumer<UUID, GameState> archive) {
+        this.archive = archive;
+        visible(resultArchive, true);
+    }
+
+    @FXML private void archiveMatch() {
+        if (archive != null && !savedToArchive && session.state().outcome() != Outcome.ONGOING) {
+            archive.accept(matchId, session.state());
+        }
+    }
+
+    public void markArchived(UUID savedMatch) {
+        if (savedMatch.equals(matchId)) {
+            savedToArchive = true;
+            resultArchive.setDisable(true);
+            labelArchiveButton();
+        }
+    }
+
+    private void labelArchiveButton() {
+        resultArchive.setText(savedToArchive ? language.text("Сохранено в архиве", "Saved to Archive")
+                : language.text("Сохранить в архив", "Save to Archive"));
+    }
+
     @FXML private void goToMenu() { menu.run(); }
     @FXML private void goToSettings() { settings.run(); }
 
@@ -303,6 +335,10 @@ public final class GameController {
         cancelAction();
         board.resetBoardEffects();
         session.restart(mode);
+        matchId = UUID.randomUUID();
+        savedToArchive = false;
+        resultArchive.setDisable(false);
+        labelArchiveButton();
         feedback = "";
         resetStatusFade();
         historyText.clear();

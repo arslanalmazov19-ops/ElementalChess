@@ -203,7 +203,7 @@ public final class FxDesignSmoke {
         button.fire();
     }
 
-    private static void shot(Scene scene, Path folder, String name) throws Exception {
+    static void shot(Scene scene, Path folder, String name) throws Exception {
         scene.getRoot().applyCss();
         scene.getRoot().layout();
         WritableImage snapshot = scene.snapshot(null);

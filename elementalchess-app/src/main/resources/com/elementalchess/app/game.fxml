@@ -98,6 +98,7 @@
             <Label fx:id="resultTitle" styleClass="piece-title" wrapText="true" textAlignment="CENTER"/>
             <Label fx:id="score" styleClass="result-score"/>
             <Label fx:id="resultReason" wrapText="true" textAlignment="CENTER"/>
+            <Button fx:id="resultArchive" onAction="#archiveMatch" maxWidth="Infinity"/>
             <Button fx:id="newGame" onAction="#restart" maxWidth="Infinity"/>
             <Button fx:id="resultMenu" onAction="#goToMenu" maxWidth="Infinity"/>
             <Button fx:id="resultSettings" onAction="#goToSettings" maxWidth="Infinity"/>

@@ -62,6 +62,25 @@
 .settings-footer .button { -fx-min-height: 43px; }
 .settings-footer .button { -fx-padding: 6 18; }
 .account-form .text-field, .account-form .button { -fx-min-height: 44px; }
+.archive-form .text-field, .archive-form .button, .archive-form .combo-box,
+.archive-form .date-picker { -fx-min-height: 42px; }
+.account-form .text-field, .archive-form .text-field, .dialog-pane .text-input {
+    -fx-control-inner-background: #30273f;
+    -fx-text-fill: #f1e7fb;
+    -fx-prompt-text-fill: #c9b9da;
+}
+.account-form .button:default {
+    -fx-base: #70538e;
+    -fx-text-fill: #fcf5ff;
+}
+.archive-form .table-view {
+    -fx-fixed-cell-size: 36px;
+    -fx-control-inner-background: #282134;
+    -fx-control-inner-background-alt: #31283e;
+    -fx-table-cell-border-color: #453852;
+}
+.archive-form .table-cell { -fx-text-fill: #f1e7fb; }
+.archive-form .table-row-cell:selected { -fx-background: #604979; }
 .theme-card {
     -fx-background-color: #272033;
     -fx-border-color: #594a69;
