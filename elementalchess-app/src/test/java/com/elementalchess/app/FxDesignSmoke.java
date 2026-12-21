@@ -49,7 +49,7 @@ public final class FxDesignSmoke {
 
     private static void run(Path output, Preferences store) throws Exception {
         var stage = new Stage();
-        var navigation = new Navigation(stage, store);
+        new Navigation(stage, store, 1280, 720);
         stage.show();
         var scene = stage.getScene();
         shot(scene, output, "menu-ru");
@@ -136,8 +136,13 @@ public final class FxDesignSmoke {
         verifyCardGeometry(wide.getScene());
         wide.close();
         var small = new Stage();
-        new Navigation(small, store, 584, 452);
+        new Navigation(small, store, 826, 630);
         small.show();
+        fire(small.getScene(), "settings");
+        shot(small.getScene(), output, "settings-general-minimum");
+        ((TabPane) small.getScene().lookup("#settingsTabs")).getSelectionModel().select(1);
+        shot(small.getScene(), output, "settings-themes-minimum");
+        fire(small.getScene(), "backSettings");
         fire(small.getScene(), "playElemental");
         shot(small.getScene(), output, "elemental-minimum");
         var minimumBounds = boardBounds(small.getScene());
@@ -182,6 +187,8 @@ public final class FxDesignSmoke {
 
     @SuppressWarnings("unchecked")
     private static ChoiceBox<Language> language(Scene scene) {
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
         return (ChoiceBox<Language>) scene.lookup("#settingLanguage");
     }
 

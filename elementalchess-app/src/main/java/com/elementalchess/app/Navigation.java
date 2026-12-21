@@ -53,8 +53,8 @@ final class Navigation {
         scene = new Scene(new StackPane(), width, height);
         scene.getStylesheets().add(Navigation.class.getResource("v4.css").toExternalForm());
         stage.setTitle("ElementalChess");
-        stage.setMinWidth(600);
-        stage.setMinHeight(490);
+        stage.setMinWidth(826);
+        stage.setMinHeight(630);
         stage.setScene(scene);
         stage.setOnCloseRequest(event -> {
             if (game != null && !game.confirmDiscard(language().text("Закрыть игру?", "Exit the game?"))) event.consume();
@@ -78,7 +78,7 @@ final class Navigation {
         multiplayer.setDisable(true);
         var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
         var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(8, title, ornament, magic, classic, multiplayer, prefs, exit);
+        var group = new VBox(7, title, ornament, magic, classic, multiplayer, prefs, exit);
         group.setAlignment(Pos.CENTER);
         VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
         VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
@@ -120,7 +120,9 @@ final class Navigation {
             }
             showSettingsForm(back, selectedTab);
         }, back);
-        scene.setRoot(backdrop("menu/background.jpg", view.root(), 0.48));
+        var form = backdrop("menu/background.jpg", view.root(), 0.48);
+        StackPane.setMargin(view.root(), new Insets(16));
+        scene.setRoot(form);
         view.selectTab(tab);
     }
 

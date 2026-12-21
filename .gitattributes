@@ -1,2 +1,2 @@
-# Preserve the supplied SIL license, including its original line endings and trailing space.
-elementalchess-app/src/main/resources/com/elementalchess/app/assets/fonts/OFL.txt -text whitespace=-blank-at-eol
+mvnw text eol=lf
+mvnw.cmd text eol=crlf

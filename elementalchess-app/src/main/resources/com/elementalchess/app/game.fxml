@@ -15,10 +15,10 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+<StackPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.elementalchess.app.controller.GameController"
            fx:id="gameRoot" styleClass="game-shell" stylesheets="@v4.css">
-    <GameLayout>
+    <GameLayout styleClass="game-layout">
         <StackPane fx:id="abilityColumn" minHeight="0" visible="false" managed="false">
             <ScrollPane fx:id="abilityScroll" fitToWidth="true" hbarPolicy="NEVER"
                         styleClass="ability-scroll" maxHeight="-Infinity">
@@ -80,7 +80,7 @@
                     </HBox>
                 </VBox>
             </StackPane>
-            <VBox fx:id="statusPanel" maxWidth="Infinity" minHeight="37" prefHeight="37" maxHeight="37" alignment="CENTER">
+            <VBox fx:id="statusPanel" maxWidth="Infinity" minHeight="54" prefHeight="54" maxHeight="54" alignment="CENTER">
                 <Label fx:id="status" wrapText="true" maxWidth="Infinity" textAlignment="CENTER" alignment="CENTER"/>
             </VBox>
             <Button fx:id="claimDraw" onAction="#claimDraw" wrapText="true" maxWidth="Infinity"/>
@@ -93,7 +93,7 @@
         </VBox>
     </GameLayout>
     <StackPane fx:id="resultOverlay" visible="false" managed="false" styleClass="result-overlay">
-        <VBox fx:id="resultCard" spacing="9" maxWidth="316" maxHeight="-Infinity" alignment="CENTER"
+        <VBox fx:id="resultCard" spacing="9" maxWidth="370" maxHeight="-Infinity" alignment="CENTER"
               styleClass="arcane-panel, result-card">
             <Label fx:id="resultTitle" styleClass="piece-title" wrapText="true" textAlignment="CENTER"/>
             <Label fx:id="score" styleClass="result-score"/>

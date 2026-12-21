@@ -34,13 +34,14 @@ final class SettingsView {
     private final ToggleGroup selection = new ToggleGroup();
     private final VBox panel;
     private final TabPane tabs;
-    private final Canvas sample = new Canvas(196, 134);
+    private final Canvas sample = new Canvas(340, 254);
 
     SettingsView(UiPreferences initial, Consumer<UiPreferences> apply, Runnable back) {
         var locale = initial.language();
         var heading = new Label(locale.text("Настройки", "Settings"));
-        heading.setFont(VisualAssets.titleFont(34));
+        heading.setFont(VisualAssets.titleFont(39));
         language.setId("settingLanguage");
+        language.setPrefWidth(230);
         language.getItems().addAll(Language.RU, Language.EN);
         language.setConverter(new StringConverter<>() {
             @Override public String toString(Language item) {
@@ -54,17 +55,18 @@ final class SettingsView {
         dots.setId("settingDots");
         var caption = new Label(locale.text("Язык интерфейса", "Interface language"));
         caption.setLabelFor(language);
-        var controls = new VBox(10, caption, language, dots);
+        var controls = new VBox(16, caption, language, dots);
+        controls.getStyleClass().add("settings-controls");
         controls.setAlignment(Pos.CENTER_LEFT);
-        var example = new VBox(5, new Label(locale.text("Предпросмотр ходов", "Move preview")), sample);
+        var example = new VBox(10, new Label(locale.text("Предпросмотр ходов", "Move preview")), sample);
         example.setAlignment(Pos.CENTER);
-        var general = new HBox(28, controls, example);
+        var general = new HBox(32, controls, example);
         general.setAlignment(Pos.CENTER);
-        var tiles = new TilePane(10, 10);
+        var tiles = new TilePane(14, 14);
         tiles.setPrefColumns(3);
         tiles.setAlignment(Pos.TOP_CENTER);
         for (Theme theme : Theme.values()) {
-            var image = new Canvas(164, 96);
+            var image = new Canvas(222, 139);
             paintPreview(image, theme, false);
             var card = new ToggleButton(theme.label(locale == Language.EN), image);
             card.setId("theme-" + theme.id());
@@ -78,7 +80,10 @@ final class SettingsView {
         var scroll = new ScrollPane(tiles);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        tabs = new TabPane(new Tab(locale.text("Общие", "General"), general),
+        var generalScroll = new ScrollPane(general);
+        generalScroll.setFitToWidth(true);
+        generalScroll.setFitToHeight(true);
+        tabs = new TabPane(new Tab(locale.text("Общие", "General"), generalScroll),
                 new Tab(locale.text("Темы", "Themes"), scroll));
         tabs.setId("settingsTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -93,13 +98,24 @@ final class SettingsView {
         applyButton.setOnAction(event -> apply.accept(new UiPreferences(language.getValue(), dots.isSelected(), theme())));
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        var footer = new HBox(8, reset, spacer, backButton, applyButton);
+        var footer = new HBox(12, reset, spacer, backButton, applyButton);
         footer.setAlignment(Pos.CENTER);
+        footer.getStyleClass().add("settings-footer");
         panel = new VBox(14, heading, tabs, footer);
         panel.setId("settingsView");
         panel.getStyleClass().add("settings-panel");
         panel.setAlignment(Pos.TOP_CENTER);
-        panel.setMaxSize(690, 510);
+        panel.setMaxSize(910, 630);
+        panel.widthProperty().addListener((property, previous, next) -> {
+            double width = next.doubleValue();
+            resizePreview(sample, Math.clamp(width * 0.43, 254, 380),
+                    Math.clamp(width * 0.31, 200, 282), theme(), dots.isSelected());
+            cards.forEach((theme, card) -> {
+                double cardWidth = Math.clamp(Math.floor((width - 136) / 3), 154, 248);
+                resizePreview((Canvas) card.getGraphic(), cardWidth, Math.floor(cardWidth * 0.64), theme, false);
+            });
+        });
+        panel.setMaxSize(860, 590);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         fill(initial);
         dots.selectedProperty().addListener((property, previous, next) -> paintPreview(sample, theme(), next));
@@ -124,6 +140,12 @@ final class SettingsView {
         cards.get(values.theme()).setSelected(true);
         dots.setSelected(values.dots());
         paintPreview(sample, values.theme(), values.dots());
+    }
+
+    private static void resizePreview(Canvas canvas, double width, double height, Theme theme, boolean dots) {
+        canvas.setWidth(width);
+        canvas.setHeight(height);
+        paintPreview(canvas, theme, dots);
     }
 
     private static void paintPreview(Canvas canvas, Theme theme, boolean dots) {
