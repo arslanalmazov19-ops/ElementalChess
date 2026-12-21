@@ -55,4 +55,10 @@
 - The final EXE installed to a disposable directory, created both shortcuts and started twice with the packaged Java 25 with external Java removed from PATH. Startup logs confirmed the FXML account controller and SQLite profile. Uninstall retained the temporary database.
 - The current Windows host has development JDKs, and the installed-launcher check did not drive the sign-in fields. The separate JavaFX scenario exercised interactive accounts, archive and restore. Remaining: verify on a separate clean Windows account and publish the GitHub asset and submission materials.
 
+### Submission materials checkpoint
+
+- Prepared the illustrated guide and nine-slide presentation with speaker notes and final JavaFX screenshots. Checked every PDF page for text bounds, reviewed the rendered pages and slides, and verified local links and the PowerPoint package.
+- Marked the generated PDFs and PowerPoint as binary so Git preserves their original cross-reference data and does not convert line endings.
+- Published the source materials and acceptance checklist with the release candidate. Remaining: attach the verified installer and course documents to the GitHub release. The student records the voiced video and submits the materials in Moodle.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
