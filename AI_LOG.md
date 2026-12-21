@@ -12,4 +12,9 @@
 - Kept the game controller's result navigation and added an explicit archive action. Driver tests covered encrypted fields and a failed child insert that rolled back its parent. A JavaFX scenario saved, edited, filtered and deleted an actual completed game, including cancelling the delete once.
 - Correction: The first JavaFX evidence showed the archive table and account form inheriting pale Modena inputs and a blue submit button. Codex added scoped text, background, selection and default-button styles to match the approved palette, then reran the desktop screenshot scenario.
 
+## 2026-12-21 · Codex, GPT-6 · Backup and restore
+
+- Prompt summary: Let a signed-in user select a destination for a consistent SQLite backup, confirm file replacement, and restore safely before returning to login.
+- Used the SQLite driver's native backup API. The initial implementation used a hard link to publish a new backup. Review found this unnecessary because the same-directory move without replacement already preserves an existing destination. Kept the move and the explicit overwrite confirmation. Temporary SQLite files tested backup/restore with a Unicode path, invalid files and archive recovery; the JavaFX smoke tested the screen, cancellation and re-login.
+
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/

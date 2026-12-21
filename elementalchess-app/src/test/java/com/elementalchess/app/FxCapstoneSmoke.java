@@ -1,9 +1,7 @@
 package com.elementalchess.app;
 
 import javafx.application.Platform;
-import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
@@ -22,13 +20,15 @@ public final class FxCapstoneSmoke {
     public static void main(String[] args) throws Exception {
         Path output = Files.createDirectories(Path.of(args[0]));
         Path profile = Files.createTempDirectory("elementalchess-capstone-").resolve("demo.db");
+        Path backup = profile.resolveSibling("Demo backup Арxив.ecbackup");
         var preferences = Preferences.userNodeForPackage(FxCapstoneSmoke.class).node("smoke-" + UUID.randomUUID());
         new UiPreferences(Language.EN, true, UiPreferences.DEFAULT.theme()).save(preferences);
         Platform.startup(() -> Platform.setImplicitExit(false));
         try {
             Stage stage = fx(() -> {
                 var window = new Stage();
-                var navigation = new Navigation(window, preferences, 1280, 720, profile);
+                var navigation = new Navigation(window, preferences, 1280, 720, profile,
+                        (owner, language, restore) -> backup);
                 window.setOnHidden(event -> navigation.close());
                 window.show();
                 return window;
@@ -84,6 +84,14 @@ public final class FxCapstoneSmoke {
             shot(scene, output, "08-filtered-archive");
             fire(scene, "archiveReset");
             until(() -> rows(scene) == 1);
+            fire(scene, "archiveBack");
+            fire(scene, "backupRestore");
+            shot(scene, output, "09-backup-and-restore");
+            fire(scene, "createBackup");
+            until(() -> ((Label) scene.lookup("#backupStatus")).getText().equals("Backup saved."));
+            fire(scene, "backupBack");
+            fire(scene, "gameArchive");
+            until(() -> rows(scene) == 1);
             selectFirst(scene);
             modal(scene, "archiveDelete");
             fire(awaitDialog("archiveCancelDelete"), "archiveCancelDelete");
@@ -93,10 +101,25 @@ public final class FxCapstoneSmoke {
             fire(awaitDialog("archiveConfirmDelete"), "archiveConfirmDelete");
             until(() -> rows(scene) == 0);
             fire(scene, "archiveBack");
+            fire(scene, "backupRestore");
+            modal(scene, "restoreBackup");
+            fire(awaitDialog("backupCancel"), "backupCancel");
+            await(scene, "restoreBackup");
+            modal(scene, "restoreBackup");
+            Scene confirmation = awaitDialog("backupConfirm");
+            shot(confirmation, output, "10-confirm-restore");
+            fire(confirmation, "backupConfirm");
+            await(scene, "accountSubmit");
+            shot(scene, output, "11-login-after-restore");
+            login(scene);
+            fire(scene, "gameArchive");
+            until(() -> rows(scene) == 1 && table(scene).getItems().getFirst().title().equals("Updated match"));
+            shot(scene, output, "12-restored-archive");
+            fire(scene, "archiveBack");
             fire(scene, "logout");
             login(scene);
             fx(() -> { stage.close(); return null; });
-            System.out.println("Capstone desktop: create, login, invalid credentials, save, read, edit, search, report, cancel/delete and logout passed.");
+            System.out.println("Capstone desktop: account, actual archive CRUD, report, backup/cancel/restore and re-login passed.");
         } finally {
             Platform.exit();
             preferences.removeNode();

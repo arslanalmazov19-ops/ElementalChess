@@ -81,6 +81,7 @@
 }
 .archive-form .table-cell { -fx-text-fill: #f1e7fb; }
 .archive-form .table-row-cell:selected { -fx-background: #604979; }
+.backup-form .button { -fx-min-height: 42px; }
 .theme-card {
     -fx-background-color: #272033;
     -fx-border-color: #594a69;

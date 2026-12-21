@@ -46,6 +46,8 @@ public final class Database implements AutoCloseable {
         return Path.of(System.getProperty("user.home"), ".elementalchess", "elementalchess.db");
     }
 
+    Path path() { return path; }
+
     synchronized <T> T transaction(Work<T> work) throws SQLException {
         if (!profileLock.isValid()) throw new SQLException("The local profile is closed");
         try (var connection = connect(path)) {

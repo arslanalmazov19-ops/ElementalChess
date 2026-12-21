@@ -4,6 +4,7 @@ import com.elementalchess.app.controller.GameController;
 import com.elementalchess.app.db.Database;
 import com.elementalchess.app.db.GameArchive;
 import com.elementalchess.app.db.LocalAccounts;
+import com.elementalchess.app.db.ProfileBackup;
 import com.elementalchess.app.db.Session;
 import com.elementalchess.app.model.Archive;
 import com.elementalchess.app.view.VisualAssets;
@@ -39,6 +40,7 @@ final class Navigation {
     private final Scene scene;
     private final Preferences store;
     private final UiWorker worker = new UiWorker();
+    private final BackupView.Picker backupPicker;
     private UiPreferences settings = UiPreferences.DEFAULT;
     private GameController game;
     private Database database;
@@ -61,7 +63,12 @@ final class Navigation {
     }
 
     Navigation(Stage stage, Preferences store, double width, double height, Path profile) {
+        this(stage, store, width, height, profile, BackupView::chooseFile);
+    }
+
+    Navigation(Stage stage, Preferences store, double width, double height, Path profile, BackupView.Picker backupPicker) {
         this.store = store;
+        this.backupPicker = backupPicker;
         if (store != null) settings = UiPreferences.load(store);
         VisualAssets.loadFonts();
         scene = new Scene(new StackPane(), width, height);
@@ -100,10 +107,11 @@ final class Navigation {
         var multiplayer = menuButton("multiplayer", language().text("Сетевая игра · скоро", "Multiplayer · Soon"), () -> { });
         multiplayer.setDisable(true);
         var savedMatches = menuButton("gameArchive", language().text("Архив партий", "Game Archive"), this::showArchive);
+        var backup = menuButton("backupRestore", language().text("Копирование и восстановление", "Backup & Restore"), this::showBackup);
         var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
         var logout = menuButton("logout", language().text("Выйти из аккаунта", "Log out"), this::logout);
         var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, prefs, logout, exit);
+        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, backup, prefs, logout, exit);
         group.setAlignment(Pos.CENTER);
         VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
         VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
@@ -183,6 +191,14 @@ final class Navigation {
         }
     }
 
+    private void showBackup() {
+        if (session == null) return;
+        var view = new BackupView(language(), scene.getWindow(), session, new ProfileBackup(database), worker,
+                this::showMenu, this::finishSession, backupPicker);
+        StackPane.setMargin(view, new Insets(16));
+        scene.setRoot(backdrop("menu/background.jpg", view, 0.48));
+    }
+
     private void saveMatch(UUID matchId, GameState state) {
         if (session == null || game == null) return;
         var owner = session;
@@ -231,6 +247,10 @@ final class Navigation {
     private void logout() {
         if (session == null) return;
         if (game != null && !game.confirmDiscard(language().text("Выйти из аккаунта?", "Log out?"))) return;
+        finishSession();
+    }
+
+    private void finishSession() {
         if (game != null) game.dispose();
         game = null;
         session.close();
