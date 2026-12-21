@@ -1,6 +1,9 @@
 package com.elementalchess.app;
 
 import com.elementalchess.app.controller.GameController;
+import com.elementalchess.app.db.Database;
+import com.elementalchess.app.db.LocalAccounts;
+import com.elementalchess.app.db.Session;
 import com.elementalchess.app.view.VisualAssets;
 import com.elementalchess.engine.model.GameMode;
 import javafx.application.Platform;
@@ -21,17 +24,25 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 final class Navigation {
     private final Scene scene;
-    private Preferences store;
+    private final Preferences store;
+    private final UiWorker worker = new UiWorker();
     private UiPreferences settings = UiPreferences.DEFAULT;
     private GameController game;
+    private Database database;
+    private LocalAccounts accounts;
+    private Session session;
+    private AccountController accountView;
+    private boolean closed;
 
     Navigation(Stage stage) {
-        this(stage, systemStore());
+        this(stage, systemStore(), 1100, 760, Database.defaultPath());
     }
 
     private static Preferences systemStore() {
@@ -42,11 +53,7 @@ final class Navigation {
         }
     }
 
-    Navigation(Stage stage, Preferences store) {
-        this(stage, store, 1100, 760);
-    }
-
-    Navigation(Stage stage, Preferences store, double width, double height) {
+    Navigation(Stage stage, Preferences store, double width, double height, Path profile) {
         this.store = store;
         if (store != null) settings = UiPreferences.load(store);
         VisualAssets.loadFonts();
@@ -58,12 +65,20 @@ final class Navigation {
         stage.setScene(scene);
         stage.setOnCloseRequest(event -> {
             if (game != null && !game.confirmDiscard(language().text("Закрыть игру?", "Exit the game?"))) event.consume();
-            else if (game != null) game.dispose();
+            else close();
         });
-        showMenu();
+        showAccountLoading(language().text("Открытие локального аккаунта…", "Opening the local account…"));
+        worker.run(() -> {
+            database = new Database(profile);
+            accounts = new LocalAccounts(database, Clock.systemUTC());
+            return accounts.needsSetup();
+        }, this::showAccount, () -> showAccountLoading(language().text(
+                "Не удалось открыть локальный профиль. Закройте другие окна ElementalChess и повторите запуск.",
+                "The local profile could not be opened. Close other ElementalChess windows and try again.")));
     }
 
     void showMenu() {
+        if (session == null) return;
         if (game != null) game.dispose();
         game = null;
         var title = new Label("ElementalChess");
@@ -77,8 +92,9 @@ final class Navigation {
         var multiplayer = menuButton("multiplayer", language().text("Сетевая игра · скоро", "Multiplayer · Soon"), () -> { });
         multiplayer.setDisable(true);
         var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
+        var logout = menuButton("logout", language().text("Выйти из аккаунта", "Log out"), this::logout);
         var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(7, title, ornament, magic, classic, multiplayer, prefs, exit);
+        var group = new VBox(7, title, ornament, magic, classic, multiplayer, prefs, logout, exit);
         group.setAlignment(Pos.CENTER);
         VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
         VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
@@ -91,6 +107,7 @@ final class Navigation {
     }
 
     void showSettings() {
+        if (session == null) return;
         var retained = game;
         var match = retained == null ? null : (Backdrop) scene.getRoot();
         Runnable back = () -> {
@@ -127,6 +144,7 @@ final class Navigation {
     }
 
     private void showGame(GameMode mode) {
+        if (session == null) return;
         try {
             var loader = new FXMLLoader(Navigation.class.getResource("game.fxml"));
             Parent view = loader.load();
@@ -139,6 +157,56 @@ final class Navigation {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not load the game view", exception);
         }
+    }
+
+    private void showAccountLoading(String message) {
+        var status = new Label(message);
+        status.setWrapText(true);
+        var panel = new VBox(status);
+        panel.getStyleClass().add("settings-panel");
+        panel.setMaxSize(490, javafx.scene.layout.Region.USE_PREF_SIZE);
+        scene.setRoot(backdrop("menu/background.jpg", panel, 0.48));
+    }
+
+    private void showAccount(boolean setup) {
+        try {
+            var loader = new FXMLLoader(Navigation.class.getResource("account.fxml"));
+            Parent view = loader.load();
+            accountView = loader.getController();
+            accountView.configure(language(), setup, accounts, worker, signedIn -> {
+                accountView = null;
+                session = signedIn;
+                showMenu();
+            });
+            scene.setRoot(backdrop("menu/background.jpg", view, 0.48));
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not load the local account form", exception);
+        }
+    }
+
+    private void logout() {
+        if (session == null) return;
+        if (game != null && !game.confirmDiscard(language().text("Выйти из аккаунта?", "Log out?"))) return;
+        if (game != null) game.dispose();
+        game = null;
+        session.close();
+        session = null;
+        accounts.logout();
+        showAccount(false);
+    }
+
+    void close() {
+        if (closed) return;
+        closed = true;
+        if (accountView != null) accountView.dispose();
+        if (game != null) game.dispose();
+        if (session != null) session.close();
+        session = null;
+        worker.close(() -> {
+            if (accounts != null) accounts.logout();
+            if (database != null) database.close();
+            return null;
+        });
     }
 
     static Backdrop backdrop(String image, Parent content, double opacity) {

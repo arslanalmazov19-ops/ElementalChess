@@ -61,6 +61,7 @@
 .settings-controls .choice-box, .settings-controls .check-box,
 .settings-footer .button { -fx-min-height: 43px; }
 .settings-footer .button { -fx-padding: 6 18; }
+.account-form .text-field, .account-form .button { -fx-min-height: 44px; }
 .theme-card {
     -fx-background-color: #272033;
     -fx-border-color: #594a69;

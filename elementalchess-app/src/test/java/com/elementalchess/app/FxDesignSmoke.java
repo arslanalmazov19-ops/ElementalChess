@@ -23,8 +23,6 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
 
 /** Desktop smoke with a disposable preferences node and real navigation, themes, and settings. */
@@ -34,23 +32,32 @@ public final class FxDesignSmoke {
         Files.createDirectories(output);
         var store = Preferences.userNodeForPackage(FxDesignSmoke.class).node("smoke-" + UUID.randomUUID());
         Platform.startup(() -> Platform.setImplicitExit(false));
-        var process = new FutureTask<Void>(() -> {
-            run(output, store);
-            return null;
-        });
-        Platform.runLater(process);
+        Path profiles = Files.createTempDirectory("elementalchess-design-");
         try {
-            process.get(60, TimeUnit.SECONDS);
+            var standard = open(store, profiles.resolve("standard.db"), 1280, 720);
+            FxScenario.fx(() -> { run(output, store, standard); return null; });
+            var wide = open(store, profiles.resolve("wide.db"), 1600, 900);
+            var small = open(store, profiles.resolve("small.db"), 826, 630);
+            FxScenario.fx(() -> { runResponsive(output, wide, small); return null; });
         } finally {
             Platform.exit();
             store.removeNode();
         }
     }
 
-    private static void run(Path output, Preferences store) throws Exception {
-        var stage = new Stage();
-        new Navigation(stage, store, 1280, 720);
-        stage.show();
+    private static Stage open(Preferences store, Path database, double width, double height) throws Exception {
+        var stage = FxScenario.fx(() -> {
+            var window = new Stage();
+            var navigation = new Navigation(window, store, width, height, database);
+            window.setOnHidden(event -> navigation.close());
+            window.show();
+            return window;
+        });
+        FxScenario.createAndLogin(FxScenario.fx(stage::getScene));
+        return stage;
+    }
+
+    private static void run(Path output, Preferences store, Stage stage) throws Exception {
         var scene = stage.getScene();
         shot(scene, output, "menu-ru");
         require(scene.lookup("#multiplayer").isDisabled(), "Multiplayer is disabled");
@@ -69,9 +76,7 @@ public final class FxDesignSmoke {
         fire(scene, "backSettings");
         require(UiPreferences.load(store).language() == Language.EN && !UiPreferences.load(store).dots(),
                 "Apply persists English and hidden dots");
-        new Navigation(stage, store);
-        scene = stage.getScene();
-        require(((ButtonBase) scene.lookup("#settings")).getText().equals("Settings"), "Preferences survive recreation");
+        require(((ButtonBase) scene.lookup("#settings")).getText().equals("Settings"), "Menu uses the saved preferences");
         shot(scene, output, "menu-en");
 
         for (Theme theme : Theme.values()) {
@@ -128,16 +133,14 @@ public final class FxDesignSmoke {
         require(!scene.lookup("#resultOverlay").isVisible() && scene.lookup("#manaPanel").isVisible(),
                 "Play again stays in Elemental mode");
         stage.close();
-        var wide = new Stage();
-        new Navigation(wide, store, 1600, 900);
-        wide.show();
+    }
+
+    private static void runResponsive(Path output, Stage wide, Stage small) throws Exception {
+        require(((ButtonBase) wide.getScene().lookup("#settings")).getText().equals("Settings"), "Preferences survive recreation");
         fire(wide.getScene(), "playClassic");
         shot(wide.getScene(), output, "classic-1600x900");
         verifyCardGeometry(wide.getScene());
         wide.close();
-        var small = new Stage();
-        new Navigation(small, store, 826, 630);
-        small.show();
         fire(small.getScene(), "settings");
         shot(small.getScene(), output, "settings-general-minimum");
         ((TabPane) small.getScene().lookup("#settingsTabs")).getSelectionModel().select(1);
