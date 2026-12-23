@@ -6,6 +6,7 @@ M4 smoke output directories. An optional installer capture can be supplied.
 
 import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import Image
 from pptx import Presentation
@@ -20,17 +21,17 @@ from reportlab.platypus import Paragraph
 
 GUIDE = [
     ("Install ElementalChess", "install", [
-        ("Get the Windows package", "Open the v1.0.0 release on GitHub. Download ElementalChess-1.0.0.exe."),
+        ("Get the Windows package", "Download ElementalChess-1.0.1.exe from the navigation patch release. The original academic installer remains available under v1.0.0."),
         ("Run the installer", "Open the EXE, choose the installation folder and finish setup. Open ElementalChess from Start or the desktop shortcut. The installer includes Java."),
         ("Uninstall", "Open Settings > Apps > Installed apps, select ElementalChess and choose Uninstall. Back up your profile first. The profile is stored separately under %USERPROFILE%\\.elementalchess."),
     ]),
     ("Create an account and sign in", "setup", [
         ("First launch", "Enter a username and a password with at least eight characters. Enter the same password again and select Create account. Then sign in."),
-        ("Subsequent launches", "Use the same local username and password. Repeated invalid credentials trigger a 30-second lockout after the fifth failure. Close the app or use Log out when you finish."),
+        ("Sign in and sign out", "Use the same local username and password. Five failed attempts trigger a 30-second lockout. To sign out, select your username in the upper-right corner and choose Log out."),
         ("Forgot your password?", "You need the account password to open its private archive fields. A backup lets you recover the data after storage loss. It does not recover a forgotten password."),
     ]),
     ("Play Classic or Elemental Chess", "elemental", [
-        ("Classic Chess", "Select or drag a piece to a legal square. The turn indicator shows whose turn it is. The history shows committed moves. Right-click marks a square or right-drag draws an arrow. Press Esc to clear marks."),
+        ("Classic Chess", "Choose Classic Chess directly from the main menu. Select or drag a piece to a legal square. The history records committed moves. Right-click marks a square or right-drag draws an arrow. Press Esc to clear marks."),
         ("Elemental Chess", "Select a piece to view its ability, mana cost and cooldown. Press Q or click Cast Ability, then choose the targets. Press Q again or Esc to cancel before committing. Both sides start with 2 mana and can hold up to 6."),
         ("Finish the match", "Use the side panel to offer a draw or resign. The result screen offers a rematch, the main menu, Settings and Save to Archive."),
     ]),
@@ -45,8 +46,8 @@ GUIDE = [
         ("Edit and delete", "Update the title or private fields and save. To remove a match, select Delete and confirm. The report counts all games in your archive, including those outside the current filter."),
     ]),
     ("Back up and restore", "backup", [
-        ("Create a copy", "Open Backup & Restore and select Create Backup. Pick a destination. Confirm replacement if the chosen file already exists. Keep this file where you can find it later."),
-        ("Restore", "Select Restore Backup and pick an ElementalChess backup. Read the replacement confirmation before proceeding. The app returns to Log in. Use the credentials from the backup."),
+        ("Create a copy", "From the main menu, open Settings > Data and select Backup Database. Pick a destination. Confirm replacement if the chosen file already exists."),
+        ("Restore", "In Settings > Data, select Restore Database and pick an ElementalChess backup. Confirm replacement. The app returns to Log in. Use the credentials from the backup. Both Data actions run immediately."),
         ("What the copy contains", "The backup includes the account and saved matches. Notes and analysis stay encrypted. To test a copy, save an example match, back up, delete the example, restore, and sign in to find it again."),
     ]),
     ("Troubleshooting", "login", [
@@ -60,7 +61,7 @@ GUIDE = [
 SLIDES = [
     ("ElementalChess", "Offline desktop chess with a private match archive",
      ("Capstone M4", "Java 25 · JavaFX 25 · SQLite"), "menu",
-     "0:35. Explain the original goal: two people share one computer. The academic release adds local authentication, a useful archive and a Windows installer."),
+     "0:35. Explain the original goal: two people share one computer. Point out the two game buttons, the Archive and Settings row, and the username menu."),
     ("Two modes, one board", "Classic play and Elemental spells build on the same rules engine.",
      ("Classic follows standard chess rules.", "Elemental adds mana, spells and timed effects.",
       "The two-language interface offers six board themes."), "elemental",
@@ -76,20 +77,20 @@ SLIDES = [
     ("Two private fields use AES-GCM", "Password verification and private-field encryption use separate salts.",
      ("PBKDF2-HMAC-SHA-256 with 600,000 iterations.", "The session holds the AES key in memory.",
       "Each encrypted value has a new IV and a field binding."), "setup",
-     "1:10. Point to PasswordHash and PrivateFields. Explain why notes are decrypted but a password is verified from a hash. The fifth failure starts a 30-second lockout."),
+     "1:10. Point to PasswordHash and PrivateFields. Explain password verification and the fifth-failure lockout. Open the username menu to show where Log out clears access."),
     ("Backup and restore are user actions", "SQLite snapshots preserve the account and encrypted fields.",
-     ("Choose a backup file from the app.", "Confirm before replacing the current profile.",
+     ("Open Settings > Data and choose Backup Database.", "Confirm before replacing the current profile.",
       "Restore returns to login with the backup’s credentials."), "backup",
-     "1:15. Use the installed app. Back up, delete the demo match, restore and log in. Show the same row is present again."),
+     "1:15. Use the installed app. Back up from Settings > Data, delete the demo match, return to Data to restore, and log in. Show the same row is present again."),
     ("The Windows package bundles Java", "The Maven Wrapper verifies the build before jpackage runs.",
-     ("JDK 25 and WiX 3 build ElementalChess-1.0.0.exe.", "JUnit covers game rules and local data behavior.",
+     ("The Windows navigation patch is v1.0.1.", "The original M4 installer is v1.0.0.",
       "Desktop scenarios exercise JavaFX navigation and restore."), None,
-     "0:55. Explain the packaging script. Show the GitHub release asset and checksum, the Perft evidence, and explain which Windows installation checks were performed."),
+     "0:55. Explain the packaging script and bundled runtime. Show the original v1.0.0 release, the v1.0.1 patch asset and checksum, and the Perft and installer evidence."),
     ("AI changes were checked in the app", "The AI log records the prompts, changes and evidence.",
-     ("Applied CSS and layout before looking up a control in the smoke.",
-      "Matched the archive and sign-in colors to the approved interface.",
+     ("Widened the Archive button after inspecting the first render.",
+      "Made the maximized-window check independent of display size.",
       "Rebuilt the installer with the missing Java scripting module."), None,
-     "0:55. Describe the failed settings smoke, the screenshot mismatch and the initial installed FXML failure. Explain what you personally reviewed and tested. Sources: AI_LOG.md and the documented development sessions."),
+     "0:55. Explain how a snapshot revealed the truncated Archive label and how the test now checks the full text. Explain why testing maximization depends on the monitor. Describe the initial installed FXML failure and what you personally verified. Source: AI_LOG.md."),
     ("Live demo and questions", "Finish a match, inspect it, and recover it from a backup.",
      ("Show results, filters, private fields and aggregate counts.",
       "Find the prepared statement, session cleanup and backup code.",
@@ -127,9 +128,12 @@ def guide(out, images):
         for label, body in sections:
             y = paragraph(pdf, label, 48, y, 510, 13, "#523773", True) - 4
             y = paragraph(pdf, body, 48, y, 510, 11.5) - 13
+        if image == "setup":
+            pdf_image(pdf, images["account-detail"], 48, y - 64, 144, 62)
+            y -= 65
         if y < 45:
             raise ValueError(f"Guide content overflow on page {page}: {y}")
-        paragraph(pdf, f"Academic release v1.0.0  /  {page} of {len(GUIDE)}", 48, 35, 516, 9, "#604C6C")
+        paragraph(pdf, f"Navigation patch v1.0.1  /  {page} of {len(GUIDE)}", 48, 35, 516, 9, "#604C6C")
         pdf.showPage()
     pdf.save()
 
@@ -186,7 +190,12 @@ def deck_pptx(out, images):
         text_box(slide, "\n".join(points), .8, 2.73, 4.45 if visual else 11.3, 3.55,
                  19 if visual else 23, "F8F1FF")
         if visual:
-            slide.shapes.add_picture(str(images[visual]), Inches(5.68), Inches(2.35), width=Inches(6.99))
+            with Image.open(images[visual]) as capture:
+                ratio = capture.width / capture.height
+            width = min(6.99, 3.94 * ratio)
+            height = width / ratio
+            slide.shapes.add_picture(str(images[visual]), Inches(5.68 + (6.99 - width) / 2),
+                                     Inches(2.35 + (3.94 - height) / 2), width=Inches(width))
         if index:
             text_box(slide, str(index + 1), .78, 7.05, .5, .25, 10, "DBC5EE")
         slide.notes_slide.notes_text_frame.text = notes
@@ -204,7 +213,10 @@ def main():
     shots = args.out / "screenshots"
     shots.mkdir(exist_ok=True)
     inputs = {
-        "menu": args.smoke / "04-main-menu.png",
+        "menu": args.design / "menu-en.png",
+        "account": args.design / "account-en.png",
+        "general": args.design / "settings-general-en.png",
+        "classic": args.design / "classic-1600x900.png",
         "setup": args.smoke / "01-create-account.png",
         "login": args.smoke / "11-login-after-restore.png",
         "elemental": args.design / "elemental-selected-minimum.png",
@@ -214,19 +226,21 @@ def main():
         "restored": args.smoke / "12-restored-archive.png",
         "install": args.installer_shot or args.smoke / "02-log-in.png",
     }
-    images = {}
-    for key, source in inputs.items():
-        publish = key in {"archive", "elemental"}
-        if publish:
-            image = shots / f"{key}.jpg"
+    published = {"menu", "account", "general", "classic", "elemental", "themes", "archive", "backup"}
+    with TemporaryDirectory() as temporary:
+        images = {}
+        for key, source in inputs.items():
+            image = (shots if key in published else Path(temporary)) / f"{key}.jpg"
             with Image.open(source) as capture:
-                capture.convert("RGB").save(image, quality=86, optimize=True)
+                capture.convert("RGB").save(image, quality=90, optimize=True)
             images[key] = image
-        else:
-            images[key] = source
-    guide(args.out, images)
-    deck_pdf(args.out, images)
-    deck_pptx(args.out, images)
+        images["account-detail"] = Path(temporary) / "account-detail.jpg"
+        with Image.open(inputs["account"]) as capture:
+            capture.crop((capture.width - 300, 0, capture.width, 140)).convert("RGB").save(
+                images["account-detail"], quality=92)
+        guide(args.out, images)
+        deck_pdf(args.out, images)
+        deck_pptx(args.out, images)
 
 
 if __name__ == "__main__":
