@@ -76,6 +76,10 @@ public final class FxDesignSmoke {
         shotAccount(scene, output, "account-ru");
         fire(scene, "settings");
         shot(scene, output, "settings-general-ru");
+        ((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().select(1);
+        shot(scene, output, "settings-themes-ru");
+        requireAllThemePreviews(scene);
+        ((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().select(0);
         language(scene).setValue(Language.EN);
         fire(scene, "backSettings");
         require(UiPreferences.load(store).language() == Language.RU, "Back discards draft language");
@@ -102,6 +106,7 @@ public final class FxDesignSmoke {
             fire(scene, "settings");
             ((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().select(1);
             shot(scene, output, "settings-themes-en");
+            requireAllThemePreviews(scene);
             fire(scene, "theme-" + theme.id());
             fire(scene, "applySettings");
             require(((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().getSelectedIndex() == 1,
@@ -166,6 +171,7 @@ public final class FxDesignSmoke {
         shot(small.getScene(), output, "settings-general-minimum");
         ((TabPane) small.getScene().lookup("#settingsTabs")).getSelectionModel().select(1);
         shot(small.getScene(), output, "settings-themes-minimum");
+        requireAllThemePreviews(small.getScene());
         ((TabPane) small.getScene().lookup("#settingsTabs")).getSelectionModel().select(2);
         shot(small.getScene(), output, "settings-data-minimum");
         requireInViewport(small.getScene(), "createBackup", "restoreBackup", "backSettings");
@@ -187,6 +193,9 @@ public final class FxDesignSmoke {
         verifyMenu(scene);
         shot(scene, output, "menu-maximized");
         fire(scene, "settings");
+        ((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().select(1);
+        shot(scene, output, "settings-themes-maximized");
+        requireAllThemePreviews(scene);
         ((TabPane) scene.lookup("#settingsTabs")).getSelectionModel().select(2);
         shot(scene, output, "settings-data-maximized");
         requireInViewport(scene, "createBackup", "restoreBackup", "backSettings");
@@ -208,6 +217,18 @@ public final class FxDesignSmoke {
         require(account.getText().equals("SmokeUser"), "Account shows the authenticated username");
         Bounds position = account.localToScene(account.getLayoutBounds());
         require(position.getMaxX() > scene.getWidth() * 0.9 && position.getMinY() < 40, "Account control is in the upper right");
+    }
+
+    private static void requireAllThemePreviews(Scene scene) {
+        var viewport = scene.lookup("#themePreviews").lookup(".viewport");
+        var clip = viewport.localToScene(viewport.getLayoutBounds());
+        for (var theme : Theme.values()) {
+            var card = scene.lookup("#theme-" + theme.id());
+            var bounds = card.localToScene(card.getLayoutBounds());
+            require(bounds.getMinX() >= clip.getMinX() - 1 && bounds.getMaxX() <= clip.getMaxX() + 1
+                    && bounds.getMinY() >= clip.getMinY() - 1 && bounds.getMaxY() <= clip.getMaxY() + 1,
+                    "Full preview is visible: " + theme.id());
+        }
     }
 
     private static void requireInViewport(Scene scene, String... ids) {

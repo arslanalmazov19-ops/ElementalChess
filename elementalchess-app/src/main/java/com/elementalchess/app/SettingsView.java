@@ -16,10 +16,10 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.TilePane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.util.StringConverter;
@@ -28,6 +28,8 @@ import java.util.EnumMap;
 import java.util.function.Consumer;
 
 final class SettingsView {
+    private static final int THEME_COLUMNS = 3;
+    private static final double THEME_GAP = 14;
     private final ChoiceBox<Language> language = new ChoiceBox<>();
     private final CheckBox dots;
     private final EnumMap<Theme, ToggleButton> cards = new EnumMap<>(Theme.class);
@@ -62,9 +64,11 @@ final class SettingsView {
         example.setAlignment(Pos.CENTER);
         var general = new HBox(32, controls, example);
         general.setAlignment(Pos.CENTER);
-        var tiles = new TilePane(14, 14);
-        tiles.setPrefColumns(3);
+        var tiles = new GridPane();
+        tiles.setHgap(THEME_GAP);
+        tiles.setVgap(THEME_GAP);
         tiles.setAlignment(Pos.TOP_CENTER);
+        tiles.getStyleClass().add("theme-grid");
         for (Theme theme : Theme.values()) {
             var image = new Canvas(222, 139);
             paintPreview(image, theme, false);
@@ -75,11 +79,22 @@ final class SettingsView {
             card.setUserData(theme);
             card.getStyleClass().add("theme-card");
             cards.put(theme, card);
-            tiles.getChildren().add(card);
+            tiles.add(card, theme.ordinal() % THEME_COLUMNS, theme.ordinal() / THEME_COLUMNS);
         }
         var scroll = new ScrollPane(tiles);
+        scroll.setId("themePreviews");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.viewportBoundsProperty().addListener((property, previous, viewport) -> {
+            if (viewport.isEmpty()) return;
+            var insets = tiles.getInsets();
+            double availableWidth = viewport.getWidth() - insets.getLeft() - insets.getRight() - 2 * THEME_GAP;
+            double availableHeight = viewport.getHeight() - insets.getTop() - insets.getBottom() - THEME_GAP;
+            // Leave space for each card's padding, border, title and graphic gap.
+            double width = Math.clamp(Math.floor(availableWidth / THEME_COLUMNS) - 17, 154, 248);
+            double height = Math.clamp(Math.floor(Math.min(width * 0.64, availableHeight / 2 - 45)), 84, 157);
+            cards.forEach((theme, card) -> resizePreview((Canvas) card.getGraphic(), width, height, theme, false));
+        });
         var generalScroll = new ScrollPane(general);
         generalScroll.setFitToWidth(true);
         generalScroll.setFitToHeight(true);
@@ -116,15 +131,10 @@ final class SettingsView {
         panel.setId("settingsView");
         panel.getStyleClass().add("settings-panel");
         panel.setAlignment(Pos.TOP_CENTER);
-        panel.setMaxSize(910, 630);
         panel.widthProperty().addListener((property, previous, next) -> {
             double width = next.doubleValue();
             resizePreview(sample, Math.clamp(width * 0.43, 254, 380),
                     Math.clamp(width * 0.31, 200, 282), theme(), dots.isSelected());
-            cards.forEach((theme, card) -> {
-                double cardWidth = Math.clamp(Math.floor((width - 136) / 3), 154, 248);
-                resizePreview((Canvas) card.getGraphic(), cardWidth, Math.floor(cardWidth * 0.64), theme, false);
-            });
         });
         panel.setMaxSize(860, 590);
         VBox.setVgrow(tabs, Priority.ALWAYS);
