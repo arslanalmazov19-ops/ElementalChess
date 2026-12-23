@@ -85,3 +85,10 @@ OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex
 - Audit checkpoint: mapped the original brief and its final checklist to code, test and release evidence. Recorded the eight development dates, the classpath setup and the open independent Windows and recorded demonstration checks. Prepared the public links and Moodle copy. The final review is PR #8. The local submission bundle is assembled from verified files after the final source review.
 
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
+
+## 2026-12-23 · Codex, GPT-6 · JPMS compliance
+
+- Prompt summary: implement functional JPMS descriptors, verify the modular launch and existing behaviors, evaluate linked Windows packaging, and prepare a verified v1.0.2 patch and submission kit.
+- Engine checkpoint: the original application and both installers used the classpath approach from the packaging brief. Git contains no earlier descriptors to restore. The actual SQLite JDBC 3.51.2.0 JAR has an explicit release-9 descriptor, so the earlier classpath choice is not evidence that this dependency blocks JPMS. Added `com.elementalchess.engine` with API and model exports and no dependency beyond mandated `java.base`. Application module and runtime image verification follow.
+
+OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
