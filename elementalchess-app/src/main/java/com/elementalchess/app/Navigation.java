@@ -10,14 +10,11 @@ import com.elementalchess.app.model.Archive;
 import com.elementalchess.app.view.VisualAssets;
 import com.elementalchess.engine.api.GameState;
 import com.elementalchess.engine.model.GameMode;
-import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
@@ -96,26 +93,10 @@ final class Navigation {
         if (session == null) return;
         if (game != null) game.dispose();
         game = null;
-        var title = new Label("ElementalChess");
-        title.getStyleClass().add("menu-title");
-        title.setFont(VisualAssets.titleFont(48));
-        var ornament = new ImageView(VisualAssets.image("menu/title-ornament.png"));
-        ornament.setFitWidth(280);
-        ornament.setPreserveRatio(true);
-        var magic = menuButton("playElemental", language().text("Стихийные шахматы", "Elemental Chess"), () -> showGame(GameMode.MAGIC));
-        var classic = menuButton("playClassic", language().text("Классические шахматы", "Classic Chess"), () -> showGame(GameMode.CLASSIC));
-        var multiplayer = menuButton("multiplayer", language().text("Сетевая игра · скоро", "Multiplayer · Soon"), () -> { });
-        multiplayer.setDisable(true);
-        var savedMatches = menuButton("gameArchive", language().text("Архив партий", "Game Archive"), this::showArchive);
-        var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
-        var logout = menuButton("logout", language().text("Выйти из аккаунта", "Log out"), this::logout);
-        var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, prefs, logout, exit);
-        group.setAlignment(Pos.CENTER);
-        VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
-        VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
-        scene.setRoot(backdrop("menu/background.jpg", group, 0.36));
-        magic.requestFocus();
+        var menu = new MainMenu(language(), session.username(), this::showGame,
+                this::showArchive, this::showSettings, this::logout);
+        scene.setRoot(backdrop("menu/background.jpg", menu.root(), 0.36));
+        menu.requestInitialFocus();
     }
 
     private Language language() {
@@ -307,11 +288,4 @@ final class Navigation {
         }
     }
 
-    static Button menuButton(String id, String name, Runnable action) {
-        var button = new Button(name);
-        button.setId(id);
-        button.getStyleClass().add("arcane-button");
-        button.setOnAction(event -> action.run());
-        return button;
-    }
 }

@@ -3,6 +3,7 @@ package com.elementalchess.app;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
@@ -25,15 +26,17 @@ public final class FxCapstoneSmoke {
         Path backup = profile.resolveSibling("Demo backup Арxив.ecbackup");
         Path invalid = Files.writeString(profile.resolveSibling("invalid.ecbackup"), "Smoke fixture");
         var choice = new AtomicReference<Path>();
+        var navigation = new AtomicReference<Navigation>();
         var preferences = Preferences.userNodeForPackage(FxCapstoneSmoke.class).node("smoke-" + UUID.randomUUID());
         new UiPreferences(Language.EN, true, UiPreferences.DEFAULT.theme()).save(preferences);
         Platform.startup(() -> Platform.setImplicitExit(false));
         try {
             Stage stage = fx(() -> {
                 var window = new Stage();
-                var navigation = new Navigation(window, preferences, 1280, 720, profile,
+                var application = new Navigation(window, preferences, 1280, 720, profile,
                         (owner, language, restore) -> choice.get());
-                window.setOnHidden(event -> navigation.close());
+                navigation.set(application);
+                window.setOnHidden(event -> application.close());
                 window.show();
                 return window;
             });
@@ -41,7 +44,7 @@ public final class FxCapstoneSmoke {
             await(scene, "accountSubmit");
             shot(scene, output, "01-create-account");
             createAndLogin(scene);
-            fire(scene, "logout");
+            logout(scene, navigation.get());
             shot(scene, output, "02-log-in");
             fx(() -> {
                 input(scene, "accountUsername", "SmokeUser");
@@ -137,7 +140,7 @@ public final class FxCapstoneSmoke {
             until(() -> rows(scene) == 1 && table(scene).getItems().getFirst().title().equals("Updated match"));
             shot(scene, output, "12-restored-archive");
             fire(scene, "archiveBack");
-            fire(scene, "logout");
+            logout(scene, navigation.get());
             login(scene);
             fx(() -> { stage.close(); return null; });
             System.out.println("Capstone desktop: account, actual archive CRUD, report, backup/cancel/restore and re-login passed.");
@@ -155,6 +158,23 @@ public final class FxCapstoneSmoke {
             return null;
         });
         await(scene, "playClassic");
+    }
+
+    private static void logout(Scene scene, Navigation navigation) throws Exception {
+        fx(() -> {
+            var account = (MenuButton) scene.lookup("#accountMenu");
+            account.show();
+            var item = account.getItems().stream().filter(entry -> "logout".equals(entry.getId())).findFirst().orElseThrow();
+            account.hide();
+            item.fire();
+            navigation.showMenu();
+            navigation.showSettings();
+            if (scene.lookup("#accountSubmit") == null || scene.lookup("#gameArchive") != null
+                    || scene.lookup("#playClassic") != null || scene.lookup("#settingsTabs") != null) {
+                throw new AssertionError("Logout must return to login and block protected routes");
+            }
+            return null;
+        });
     }
 
     private static void openData(Scene scene) throws Exception {

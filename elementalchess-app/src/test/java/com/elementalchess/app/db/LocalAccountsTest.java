@@ -55,6 +55,7 @@ class LocalAccountsTest {
             var reply = accounts.login(USERNAME, password());
             assertEquals(AUTHENTICATED, reply.status());
             var session = reply.session();
+            assertEquals(USERNAME, session.username());
             assertEquals(1, session.requireUser(database));
             accounts.logout();
             assertThrows(java.sql.SQLException.class, () -> session.requireUser(database));
