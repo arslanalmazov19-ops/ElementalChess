@@ -1,6 +1,6 @@
 # Software Test Plan — ElementalChess
 
-- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [Navigation patch](SRS_v4.2_Capstone.md), [SDD](SDD.md)
+- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [Navigation patch](SRS_v4.2_Capstone.md), [JPMS patch](SRS_v4.3_JPMS.md), [SDD](SDD.md)
 - **Baseline** — Approved v3.2 gameplay with automated evidence and a partially completed manual checklist
 
 ## 1. Automated verification
@@ -11,7 +11,7 @@ Run from the repository root using JDK 25. Section 2 preserves the earlier JDK 2
 .\mvnw.cmd --version
 .\mvnw.cmd clean verify
 git diff --check
-jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.1.jar
+jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.2.jar
 ```
 
 Expected engine dependency summary is `java.base`. Launch the JavaFX module after `mvnw.cmd -DskipTests install` installs the verified reactor artifacts.
@@ -30,6 +30,7 @@ Expected engine dependency summary is `java.base`. Launch the JavaFX module afte
 | Archive CRUD, filters, JOIN, statistics, move records, FK and rollback | `GameArchiveTest` |
 | Complete backups, Unicode paths, rejection, session invalidation and restart | `ProfileBackupTest` |
 | Desktop navigation, themes, both languages and restore workflow | `FxDesignSmoke`, `FxCapstoneSmoke` |
+| Named-module boundaries and SQLite JDBC discovery and query execution | `ModulePathTest` |
 
 Rejected actions should preserve the original snapshot, including position, resources, effects, history and repetitions. Validate both a legal result and invalid attempts where the geometry or eligibility differs. Include ordinary and magical versions of affected special moves. The standalone JavaFX smoke harness supplements the headless application suite and is outside its JUnit count.
 
@@ -37,9 +38,9 @@ Rejected actions should preserve the original snapshot, including position, reso
 
 The 2026-12-22 release build passed 457 JUnit tests on Java 25.0.4.1. The three desktop smoke programs passed. The actual Windows EXE installed into a disposable directory and created both shortcuts. Two launches with external Java removed from PATH loaded the account FXML and the SQLite profile with the bundled Java runtime. Uninstall removed the test executable and retained its database. Interactive account entry was exercised through the desktop smoke on the same JavaFX app. A separate Windows machine or user account with no Java installation remains to be checked.
 
-### Navigation patch desktop regression
+### JPMS desktop and packaged runtime regression
 
-After the clean build on Windows, run the three desktop harnesses with Java 25. They use disposable preferences and profiles. Adjust the Maven local repository path if needed.
+After the clean build on Windows, run the three desktop harnesses with Java 25. Use a separate source copy if the IDE writes its own classes into the Maven target folders. The harnesses use disposable preferences and profiles. The patch/read/open flags apply only to these test processes.
 
 ```powershell
 $repo = Join-Path $env:USERPROFILE '.m2/repository'
@@ -47,9 +48,24 @@ $fx = (@('base', 'graphics', 'controls', 'fxml') | ForEach-Object {
     Join-Path $repo "org/openjfx/javafx-$_/25.0.5/javafx-$_-25.0.5-win.jar"
 }) -join ';'
 $sqlite = Join-Path $repo 'org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0.jar'
-$classes = "elementalchess-app/target/classes;elementalchess-engine/target/classes;elementalchess-app/target/test-classes;$sqlite"
+$app = 'com.elementalchess.app'
+$engine = 'com.elementalchess.engine'
+$classes = 'elementalchess-app/target/test-classes'
+$appJar = 'elementalchess-app/target/elementalchess-app-1.0.2.jar'
+$engineJar = 'elementalchess-engine/target/elementalchess-engine-1.0.2.jar'
+$modules = "$fx;$sqlite;$appJar;$engineJar"
+jar --describe-module --file $appJar
+jar --describe-module --file $engineJar
+jar --describe-module --file $sqlite --release 9
+$testOptions = @(
+    '--enable-native-access=javafx.graphics,org.xerial.sqlitejdbc',
+    '--illegal-native-access=deny',
+    '--patch-module', "$app=$classes",
+    '--add-reads', "$app=java.desktop",
+    '--add-opens', "$engine/com.elementalchess.engine.api=$app"
+)
 foreach ($test in @('FxDesignSmoke', 'FxCapstoneSmoke', 'FxMagicSmoke')) {
-    java --enable-native-access=javafx.graphics,ALL-UNNAMED --module-path $fx --add-modules javafx.controls,javafx.fxml -cp $classes "com.elementalchess.app.$test" "target/navigation-$test" --quick
+    java --module-path $modules @testOptions --module "$app/com.elementalchess.app.$test" "target/jpms-$test" --quick
     if ($LASTEXITCODE) { throw "$test failed" }
 }
 ```
@@ -61,6 +77,8 @@ foreach ($test in @('FxDesignSmoke', 'FxCapstoneSmoke', 'FxMagicSmoke')) {
 | `FxMagicSmoke` | Both game modes, board bounds, castling, en passant, promotions, draw flows, spells, effects and animations. |
 
 `FxCapstoneSmoke` controls the picker result through the existing test seam. The production branch uses a native FileChooser. Manual checks of the native chooser, additional Windows scaling settings, and an independent Windows installation without Java are listed in the [delivery checklist](CAPSTONE_M4_CHECKLIST.md).
+
+The v1.0.2 Windows job uses the same Maven and jpackage script as the local build. Its installer harness aborts if ElementalChess is already installed. The runner checks fresh installation, both shortcuts, startup with Java removed from PATH, an upgrade from the published v1.0.1 EXE, and both private fields in a disposable profile. It also drives backup, delete, restore and sign-in under the installed linked modules and verifies that uninstallation retains the profile. The EXE is eligible for upload only when the isolated workflow succeeds. [Windows verification workflow](https://github.com/arslanalmazov19-ops/ElementalChess/actions/workflows/verify-jpms-installer.yml)
 
 The Java 25.0.4.1 clean build on 2026-12-23 passed 457 JUnit tests (376 engine and 81 desktop application). Perft and the 100-game seed suite passed. All three JavaFX smoke harnesses passed. The maximized client area was 1280×729 on the test display. `jdeps` reported only `java.base` and the engine sources and approved visual assets matched the original Capstone tag.
 

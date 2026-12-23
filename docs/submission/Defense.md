@@ -1,6 +1,6 @@
 # ElementalChess Capstone defense
 
-Use the nine-slide deck and a disposable v1.0.1 profile. Allow ten minutes for the presentation and demonstration. Keep the IDE on the paths below, then open the separate [practice questions](Questions-and-Answers.md) when rehearsing. The [Russian guide](Defense-Guide-RU.md) follows the same sequence.
+Use the nine-slide deck and a disposable v1.0.2 profile. Allow ten minutes for the presentation and demonstration. Keep the IDE on the paths below, then open the separate [practice questions](Questions-and-Answers.md) when rehearsing. The [Russian guide](Defense-Guide-RU.md) follows the same sequence.
 
 | Time | Show | Explain |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ Paths under `elementalchess-app/src/main/java/com/elementalchess/app/`:
 6. **AI and testing.** In [AI_LOG.md](../../AI_LOG.md), use the example where review exposed a missing full-label check. The narrower main menu clipped Game Archive. Show the button spacing correction and the `FxDesignSmoke` assertion. Mention classical Perft, seeded Elemental simulations, account/archive/backup tests and the three JavaFX scenarios.
 
 ## Live code rehearsal
+
+Before the live change, show the two descriptors at `elementalchess-engine/src/main/java/module-info.java` and `elementalchess-app/src/main/java/module-info.java`. Maven builds two artifacts. The module path resolves two named Java modules at launch. The engine exports its API and model for normal calls. The app uses qualified `opens` so FXMLLoader can inject fields and instantiate controls. Its archive table uses typed factories. SQLite provides `java.sql.Driver` as `org.xerial.sqlitejdbc`. jpackage links both project modules and the dependencies into the Windows runtime.
 
 Use a scratch branch and a disposable profile. In `db/GameArchive.java`, locate the owner and title conditions in `list`. Search an archived match by its displayed ISO date, for example `2026-12-23` after verifying that date exists in the rehearsal data. Keep the date match inside the owner condition and preserve the existing mode and outcome filters.
 

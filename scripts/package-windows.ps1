@@ -35,10 +35,10 @@ try {
 
     $package = @('--name','ElementalChess','--app-version',$version,'--vendor','ElementalChess',
         '--description','Local Classic and Elemental Chess with an encrypted game archive',
-        '--input',$inputDir,'--dest',$packageDir,'--main-jar',$mainJar,
-        '--main-class','com.elementalchess.app.Launcher',
-        '--add-modules','java.desktop,java.logging,java.prefs,java.scripting,java.sql,java.xml,jdk.charsets,jdk.jfr,jdk.unsupported',
-        '--java-options','--enable-native-access=ALL-UNNAMED',
+        '--module-path',$inputDir,'--dest',$packageDir,
+        '--module','com.elementalchess.app/com.elementalchess.app.Launcher',
+        '--jlink-options','--strip-debug --no-header-files --no-man-pages',
+        '--java-options','--enable-native-access=javafx.graphics,org.xerial.sqlitejdbc',
         '--type','exe','--win-shortcut','--win-menu','--win-menu-group','ElementalChess',
         '--win-dir-chooser','--win-per-user-install','--win-upgrade-uuid','491eaf1c-3f30-40f5-bc09-cfd02b3a3ef4')
     & $jpackage @package

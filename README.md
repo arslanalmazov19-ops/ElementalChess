@@ -4,9 +4,9 @@ ElementalChess is an offline, two-player chess game for Windows. Create a local 
 
 ![ElementalChess main menu on Windows](docs/submission/screenshots/menu.jpg)
 
-The original Capstone installer is `v1.0.0`. The `v1.0.1` navigation patch keeps the v4.0 artwork and game rules.
+The original Capstone installer is `v1.0.0`. The `v1.0.1` navigation patch keeps the v4.0 artwork and game rules. The `v1.0.2` JPMS patch keeps that interface and adds a modular JVM launch and a linked Windows runtime.
 
-[Navigation patch v1.0.1](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.1) · [Original academic release v1.0.0](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0)
+[JPMS patch v1.0.2](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.2) · [Navigation patch v1.0.1](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.1) · [Original academic release v1.0.0](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0)
 
 ## Play and settings
 
@@ -35,17 +35,19 @@ Set `JAVA_HOME` to a JDK 25 installation. From the repository root in PowerShell
 .\mvnw.cmd -pl elementalchess-app javafx:run
 ```
 
+Install both version-matched modules from the root before running the application goal by itself. The JavaFX plugin launches `com.elementalchess.app/com.elementalchess.app.Launcher` on the module path.
+
 On Linux/macOS use `./mvnw` for these commands. Themes, fonts and piece art load locally from application resources. The installer build requires Windows and [WiX Toolset 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm). Run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -WixBin C:\Tools\WiX\bin
 ```
 
-The script verifies the build and writes `dist/ElementalChess-1.0.1.exe` and its SHA-256 checksum. The Windows package contains a Java runtime and uses the default jpackage application icon.
+The script verifies the build and writes `dist/ElementalChess-1.0.2.exe` and its SHA-256 checksum. jpackage links the two project modules, JavaFX, SQLite JDBC and their Java runtime modules. The installer uses the default jpackage icon and creates Start-menu and Desktop shortcuts.
 
 ## Architecture and documentation
 
-`elementalchess-engine` owns game rules and immutable snapshots. The JavaFX app owns the FXML views, animation, authentication and SQLite access. Maven coordinates use `kg.ecla`.
+`elementalchess-engine` builds the `com.elementalchess.engine` module and exposes the chess API and immutable models. `elementalchess-app` builds `com.elementalchess.app` and owns the FXML views, animation, authentication and SQLite access. Maven coordinates use `kg.ecla`. [Module dependencies and FXML access](docs/SDD.md#1-modules-and-dependency-boundaries)
 
 | SQLite table | Purpose |
 | --- | --- |
@@ -60,4 +62,4 @@ The profile is stored in `%USERPROFILE%\.elementalchess\elementalchess.db`. PBKD
 
 The voiced screencast and its share link are pending. The submission index includes the recording checklist, defense guides and Moodle text.
 
-[Navigation requirements](docs/SRS_v4.2_Capstone.md) · [Original Capstone requirements](docs/SRS_v4.1_Capstone.md) · [v4.0 visual baseline](docs/SRS_v4.0.md) · [v3.2 rules baseline](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Deferred work](docs/balance-backlog.md)
+[JPMS requirements](docs/SRS_v4.3_JPMS.md) · [Navigation requirements](docs/SRS_v4.2_Capstone.md) · [Original Capstone requirements](docs/SRS_v4.1_Capstone.md) · [v4.0 visual baseline](docs/SRS_v4.0.md) · [v3.2 rules baseline](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Deferred work](docs/balance-backlog.md)
