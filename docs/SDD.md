@@ -1,19 +1,23 @@
 # Software Design Document — ElementalChess Capstone M4
 
-- **Baseline** — [Capstone navigation](SRS_v4.2_Capstone.md), [Capstone v4.1](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
+- **Baseline** — [Capstone JPMS](SRS_v4.3_JPMS.md), [Capstone navigation](SRS_v4.2_Capstone.md), [Capstone v4.1](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
 - **Scope** — Implemented two-player desktop application
 - **Evidence** — [Test plan and baseline](TestPlan.md)
 
 ## 1. Modules and dependency boundaries
 
-The root Maven project aggregates two modules.
+The root Maven project aggregates two artifacts under `kg.ecla`. Each artifact also contains a Java Platform Module System descriptor.
 
-| Module | Implementation and dependencies |
-| --- | --- |
-| `elementalchess-engine` | Java 25, pure game rules and immutable snapshots. Runtime classes depend on `java.base`. JUnit 5 is test-only. |
-| `elementalchess-app` | JavaFX 25 with FXML and CSS, SQLite/JDBC and the engine. It owns interaction, animation, authentication and persistence. |
+| Maven artifact | JPMS module | Implementation and dependencies |
+| --- | --- | --- |
+| `elementalchess-engine` | `com.elementalchess.engine` | Exports `com.elementalchess.engine.api` and `com.elementalchess.engine.model`. The rules and transition packages are encapsulated. The only runtime dependency is mandated `java.base`. |
+| `elementalchess-app` | `com.elementalchess.app` | Requires the engine, `javafx.controls`, `javafx.fxml`, `java.prefs`, `java.sql` and `org.xerial.sqlitejdbc`. JavaFX provides the implied graphics/base dependencies through controls. |
 
-The engine has packages for its public facade and snapshots (`api`), immutable rule values (`model`), movement, attack and ability rules (`rules`), and pure candidate simulation (`transition`). The JavaFX module owns `controller`, `session`, `view`, `model`, `db` and `security` classes. SQLite persists local accounts and completed games. See the [storage diagram](uml/capstone-storage.puml).
+The application exports its root package only to `javafx.graphics` for application instantiation. It opens its root package, `controller` and `view` only to `javafx.fxml` for controller injection and creation of custom controls. The archive's `TableView` uses typed lambda factories, so the model needs no reflective access. The engine's test seam and screenshot tools receive access only in the test JVM. [FXML reflection contract](https://openjfx.io/javadoc/25/javafx.fxml/javafx/fxml/FXML.html)
+
+SQLite JDBC 3.51.2.0 contains an explicit descriptor at `META-INF/versions/9/module-info.class`. It names `org.xerial.sqlitejdbc`, provides `java.sql.Driver` as `org.sqlite.JDBC`, and requires `java.sql` and `java.sql.rowset` transitively. Its static GraalVM and SLF4J dependencies are optional and outside this runtime graph. JavaFX graphics and the driver load native libraries, so both production launchers grant native access only to those two modules. [SQLite JDBC 3.51.2.0 metadata](https://central.sonatype.com/artifact/org.xerial/sqlite-jdbc/3.51.2.0) · [Java launcher options](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
+
+The initial delivery followed the brief's classpath jpackage recipe. The earlier POMs, packaging command and repository audit record the classpath build and the absence of descriptors. The shipped driver can participate in both module-path launch and jlink. The v1.0.2 installer therefore uses the same named main class as development. jpackage links the application, dependencies and JDK modules and keeps the original Windows upgrade identity. [jpackage packaging overview](https://docs.oracle.com/en/java/javase/25/jpackage/packaging-overview.html) · [Storage diagram](uml/capstone-storage.puml)
 
 ## 2. Domain and public API
 

@@ -1,7 +1,7 @@
 @startuml
 skinparam linetype ortho
 
-package "JavaFX application" {
+package "com.elementalchess.app (JPMS)" {
   [Navigation] --> [AccountController]
   [Navigation] --> [MainMenu]
   [MainMenu] ..> [Session] : display authenticated username
@@ -19,6 +19,7 @@ package "JavaFX application" {
   [GameArchive] --> [Database]
   [ProfileBackup] --> [Database]
 }
+[java.sql.Driver / org.xerial.sqlitejdbc] as JDBC
 database "SQLite profile" {
   entity "users" as users
   entity "login_state" as login
@@ -33,4 +34,5 @@ database "SQLite profile" {
 [Database] --> users
 [Database] --> login
 [Database] --> games
+[Database] --> JDBC : service provider
 @enduml

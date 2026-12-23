@@ -1,5 +1,9 @@
 # SRS Change Log — Elemental Chess
 
+## Capstone JPMS patch
+
+- [SRS v4.3](SRS_v4.3_JPMS.md) records verified named-module launch requirements and a linked Windows runtime. It retains the existing Capstone profile, UI and game rules.
+
 ## Capstone navigation patch
 
 - [SRS v4.2](SRS_v4.2_Capstone.md) records the direct game actions, compact account menu, three Settings tabs and database actions under Data.

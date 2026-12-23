@@ -2,7 +2,7 @@
 title ElementalChess Capstone — Module dependencies
 skinparam componentStyle rectangle
 
-package "elementalchess-app (Maven module)" {
+package "com.elementalchess.app (JPMS)" {
   [Navigation, MainMenu and SettingsView] as Navigation
   [UiPreferences and packaged visual assets] as Resources
   [FXML, CSS and Canvas views] as UI
@@ -16,7 +16,7 @@ package "elementalchess-app (Maven module)" {
   Presentation --> Resources : load cached images and fonts
 }
 
-package "elementalchess-engine (Maven module)" {
+package "com.elementalchess.engine (JPMS)" {
   [GameEngine facade] as API
   [Position, effects and immutable snapshots] as Model
   [TurnTransition, OrdinaryMoves, AbilityRules and AttackDetector] as Rules
@@ -30,9 +30,13 @@ package "elementalchess-engine (Maven module)" {
 }
 
 [JavaFX 25] as FX
+[org.xerial.sqlitejdbc] as JDBC
+[java.sql / java.prefs] as DesktopServices
 [java.base] as JDK
 [JUnit 5 verification] as Tests
 UI --> FX
+Navigation --> DesktopServices : preferences and storage services
+DesktopServices ..> JDBC : java.sql.Driver service
 Presentation --> FX
 Session --> API
 Presentation ..> Model : read-only projection
@@ -42,6 +46,11 @@ Tests --> API : engine suites
 Tests --> Session : application suites
 note bottom of API
 Runtime engine dependency is java.base.
-The engine works without JavaFX or a display.
+API and model are exported.
+Rules and transitions stay internal.
+end note
+note bottom of UI
+Root package, controllers and custom views
+open to javafx.fxml only.
 end note
 @enduml
