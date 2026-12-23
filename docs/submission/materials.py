@@ -95,7 +95,7 @@ SLIDES = [
      ("Show results, filters, private fields and aggregate counts.",
       "Find the prepared statement, session cleanup and backup code.",
       "Explain the limits of recovery after a forgotten password."), "restored",
-     "1:00. Revisit the restored match. Be ready to add an outcome filter and explain the placeholders, the LEFT JOIN and session key cleanup."),
+     "2:05. Revisit the restored match. Extend archive search to match the ISO date in a scratch branch. Keep the owner condition, reuse the bound search parameter, and show the targeted test and the result in the Archive."),
 ]
 
 
