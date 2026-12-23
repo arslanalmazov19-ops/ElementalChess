@@ -1,0 +1,52 @@
+name: Verify JPMS Windows installer
+
+on:
+  push:
+    branches: [fix/jpms-compliance]
+    paths:
+      - '.github/workflows/verify-jpms-installer.yml'
+      - 'pom.xml'
+      - 'elementalchess-app/**'
+      - 'elementalchess-engine/**'
+      - 'scripts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Verify Maven reactor and build the installer
+        shell: pwsh
+        run: |
+          $wix = (Get-Command candle.exe -ErrorAction SilentlyContinue).Source
+          if ($wix) { .\scripts\package-windows.ps1 -WixBin (Split-Path -Parent $wix) }
+          else { .\scripts\package-windows.ps1 -WixBin "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin" }
+      - name: Check fresh install, upgrade, bundled Java and uninstall
+        shell: pwsh
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'ElementalChess-1.0.1.exe'
+          $url = 'https://github.com/arslanalmazov19-ops/ElementalChess/releases/download/v1.0.1/ElementalChess-1.0.1.exe'
+          Invoke-WebRequest -Uri $url -OutFile $baseline -TimeoutSec 120
+          if ((Get-FileHash -LiteralPath $baseline).Hash -ne 'dac44530ca238815232fbae4a5ad208884c6d43ad83deda483e75ecf219d02fb') {
+            throw 'The released baseline installer checksum did not match.'
+          }
+          .\scripts\test-windows-installer.ps1 -Evidence (Join-Path $env:RUNNER_TEMP 'elementalchess-installer-qa') -PreviousInstaller $baseline
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-elementalchess-windows-installer
+          path: |
+            dist/ElementalChess-*.exe
+            dist/ElementalChess-*.exe.sha256
+          if-no-files-found: error
