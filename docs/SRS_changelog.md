@@ -3,6 +3,7 @@
 ## Capstone navigation patch
 
 - [SRS v4.2](SRS_v4.2_Capstone.md) records the direct game actions, compact account menu, three Settings tabs and database actions under Data.
+- v1.0.1 is the approved Capstone application. The [final audit](CAPSTONE_M4_CHECKLIST.md) records verification, the two retained releases and pending course deliverables.
 
 ## Capstone M4 academic delivery
 

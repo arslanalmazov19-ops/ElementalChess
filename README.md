@@ -58,4 +58,6 @@ The profile is stored in `%USERPROFILE%\.elementalchess\elementalchess.db`. PBKD
 
 [User guide (PDF)](docs/submission/ElementalChess-User-Guide.pdf) · [Capstone submission index](docs/submission/README.md) · [Acceptance checklist](docs/CAPSTONE_M4_CHECKLIST.md) · [AI use log](AI_LOG.md) · [Screencast script](docs/submission/Screencast.md)
 
+The voiced screencast and its share link are pending. The submission index includes the recording checklist, defense guides and Moodle text.
+
 [Navigation requirements](docs/SRS_v4.2_Capstone.md) · [Original Capstone requirements](docs/SRS_v4.1_Capstone.md) · [v4.0 visual baseline](docs/SRS_v4.0.md) · [v3.2 rules baseline](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Deferred work](docs/balance-backlog.md)

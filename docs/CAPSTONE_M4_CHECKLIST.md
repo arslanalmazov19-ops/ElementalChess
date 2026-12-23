@@ -1,46 +1,57 @@
-# Capstone M4 acceptance
+# Capstone M4 requirements and evidence
 
-Baseline `a19b030` on `feature/v4-interface`: JDK 21 `mvn clean verify`, 446 tests passed.
+Final source verification, 23 December 2026. The approved application is v1.0.1 at `3d49710`. The original academic release is v1.0.0 at `a279cfb`. This audit follows the course brief, including Appendix B. See the [submission index](submission/README.md) and [verification history](TestPlan.md).
 
-| Brief | Evidence | Status |
+## Build and architecture
+
+| Brief | Requirement and evidence | Status |
 | --- | --- | --- |
-| §§2, 4.2 · Java 25, JavaFX 25 and Maven wrapper | Java 25.0.4.1, JavaFX 25.0.5, SQLite JDBC 3.51.2.0 and Maven 3.9.11 via the wrapper. Java packages and `kg.ecla` Maven coordinates are separate. | Verified on Windows. |
-| UI adjustment | Scene screenshots at 826×630, 1280×720 and 1600×900; design smoke checked both locales, six themes and fixed board bounds under overlays. | Verified at the captured sizes. |
-| §3.1, 4.3 · Authentication | `LocalAccountsTest` verifies creation, generic errors, lockout and expiry across restart, session closure, PBKDF2 record and independent salt; the JavaFX design smoke signs in through the protected form. | Verified on Windows using disposable profiles. |
-| §§3.2–3.3 · Data and security | `GameArchiveTest` covers joined counts including zero moves, both modes, structured records, filters and aggregates, ciphertext at rest, ownership, FK/cascade and rollback. `FxCapstoneSmoke` exercised save, read, edit, filter, delete cancellation and confirmed delete. | Verified on Windows. |
-| §3.4 · Backup and restore | `ProfileBackupTest` verified SQLite snapshots, Unicode file paths, existing destinations, rejected invalid files, restore and re-login. The JavaFX smoke verified both confirmation choices and restored an archived match using a scripted choice of backup file. Production uses a native JavaFX FileChooser. | Snapshot and restore verified on Windows; native picker reviewed separately from the scripted smoke. |
-| §§3.5, 4.4 · Installer | `scripts/package-windows.ps1`, WiX 3.14.1, native EXE and SHA-256. | Installed and started twice using the bundled runtime. Clean-account interactive verification is pending. |
-| §5 · Release and Git | Public repository, verified feature branch and [v1.0.0 release](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0). | Repository is public. The history spans seven calendar dates. |
-| §§5–8 and Appendix B · Submission | [Seven-page illustrated guide, nine-slide deck, speaker notes, screencast script and defense guide](submission/README.md), [AI log](../AI_LOG.md). | Guide and slides are ready. The student's voiced video, Moodle upload and live defense are pending. |
+| §§2, 4.1 | Java model and layers. Maven has separate engine and application modules. `GameEngine` owns the rules, JavaFX owns presentation, and the `db` and `security` packages own persistence and credentials. `jdeps` reports only `java.base` for the engine. | Verified |
+| §4.2 | Java 25 LTS build target. Confirmed with JDK 25.0.4.1, Maven Wrapper 3.9.11 and committed `.mvn/wrapper`, `mvnw` and `mvnw.cmd`. Parent and child Maven coordinates use `kg.ecla`. Both modules installed into the local Maven repository and the documented JavaFX launch opened a migrated temporary profile. | Verified |
+| §§2, 4.2 | JavaFX 25.0.5 with FXML, controllers, resources and multiple scenes. The three JavaFX smoke scenarios exercised the views, including English/Russian, six themes and minimum-size layout. | Verified |
+| §4.2 | SQLite JDBC 3.51.2.0. The technical guidance lists a `module-info.java` declaration; the approved application uses a classpath launcher as described in §4.4. Both FXML and JDBC work in the developer and packaged launches. The descriptor is absent. | Partial |
+| §§3.3, 4.1 | Value-bearing SQL uses bound `PreparedStatement` parameters. Fixed DDL and PRAGMA queries have no user fields. Database operations use try-with-resources for connection, statement and result lifetimes. Backup calls SQLite's snapshot API without constructing SQL from a path. | Verified |
 
-## Navigation patch audit
+## Accounts and data protection
 
-The [original academic release v1.0.0](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0) retains its installer and matching materials. The [navigation patch v1.0.1](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.1) adds the menu and Settings changes. See [SRS v4.2](SRS_v4.2_Capstone.md) and the [submission index](submission/README.md).
+| Brief | Requirement and evidence | Status |
+| --- | --- | --- |
+| §3.1 | First run requests a username, password and matching confirmation. The minimum password length is eight. Protected navigation requires an authenticated session. Login failures use a generic credentials message. `LocalAccountsTest` and `FxCapstoneSmoke`. | Verified |
+| §3.1 | Five consecutive failures block login for 30 seconds, including across app restarts. Logout via the username menu returns to sign-in, closes access and clears the app's retained key buffer. `LocalAccountsTest`, `FxCapstoneSmoke`. | Verified |
+| §§3.1, 4.3 | PBKDF2-HMAC-SHA-256 at 600,000 iterations. A random 16-byte verifier salt and independent 16-byte key derivation salt are persisted. Passwords and the derived encryption key are absent from the database and backups. `PasswordHash`, `LocalAccounts`, account and archive tests. | Verified |
+| §§3.3, 4.3 | AES-256-GCM protects `games.private_notes` and `games.private_analysis` with a fresh 12-byte IV per encryption, a 128-bit tag and associated owner, match and field data. Tests inspected persisted fields and backup data. Displaying the columns in a viewer during the voiced recording is pending. | Verified |
+| §3.3 | The guide explains that access after restore requires the original account password and describes the consequences of forgetting it. See pages 6–7. | Verified |
 
-| Brief | Code, checks and delivery status |
-| --- | --- |
-| §§3.1, 4.3 · Accounts | First-run setup, password length, PBKDF2-HMAC-SHA-256 with 600,000 iterations, general error message and persistent five-attempt/30-second lockout. `LocalAccountsTest` covers validation, restart and expired lockout. `FxCapstoneSmoke` confirms logout from the username menu and denial of protected navigation. |
-| §§3.2, 4.1 · Relational data | SQLite profile uses owner and foreign key constraints. Prepared statements bind the values, and controllers delegate to storage. `GameArchiveTest` and `FxCapstoneSmoke` cover CRUD, delete confirmation, LEFT JOIN counts, refresh, search, validation and the summary. |
-| §§3.3, 4.3 · Sensitive data | `private_notes` and `private_analysis` use AES-GCM. The verifier and key have separate salts. The session clears its retained key buffer on logout. Tests confirm encrypted stored records and file contents. The guide explains what forgetting the password means for backups. |
-| §3.4 · Backup and restore | Settings > Data opens a FileChooser in production. Tests cover encrypted snapshots, cancelled selection and confirmation, invalid backup, successful restore and re-login. The desktop scenario injects the file choice. Native picker interaction remains a manual check. |
-| §§3.5, 4.4 · Installer | WiX and jpackage produce the Windows EXE with bundled Java 25, Desktop and Start shortcuts, and the profile under `user.home`. The v1.0.1 upgrade preserved a v1.0.0 account and encrypted archive. Startup and uninstall passed on the development Windows host with Java removed from PATH. A separate clean Windows PC or account remains to be checked. |
-| §4.2 · Build | Java 25, JavaFX 25 with FXML, SQLite JDBC and the committed Maven Wrapper. Maven `groupId` is `kg.ecla`. The installer uses a classpath launcher for the application and SQLite driver. The engine depends on `java.base`. |
-| §5 · Repository and README | Public GitHub repository, meaningful changes with eight development dates as of the patch, README, Git ignore rules and AI log. The tutor's 10-date criterion remains open. |
-| §5 · User guide and presentation | Seven illustrated pages, nine slides and editable speaker notes. Both editions retain files aligned with their version. |
-| §5 · Screencast | A 6:50 script covers installation, account setup, one wrong password, play, archive, the two encrypted columns, backup/restore and the code walkthrough. The owner's voiced 1080p recording and share link are pending. |
-| §§5–7 and Appendix B · Submission and defense | Release links, [submission index](submission/README.md), [AI log](../AI_LOG.md) and [defense guide](submission/Defense.md) are ready. The owner checks course deadlines and milestones, submits in Moodle and presents the code live. |
+## Application and archive
 
-## Java 25 evidence
+| Brief | Requirement and evidence | Status |
+| --- | --- | --- |
+| Project scope | Classic and Elemental modes start directly from the approved menu. Engine regressions include ten classical Perft cases and the 100-game seeded Elemental simulation. JavaFX exercises both modes, all six abilities, Self Thaw, draw flows and promotion. | Verified |
+| §3.2 | SQLite has `users`, `login_state`, `games` and `moves`. `games.user_id` and `moves.game_id` have enforced foreign keys. Archive `LEFT JOIN` retains games with zero moves. `GameArchiveTest` covers relationships, cascade and rollback. | Verified |
+| §3.2 | The archive `TableView` refreshes after changes. You can save a completed game, read its details and moves, edit the title and private fields, and delete a game after confirmation. `GameArchiveTest` and `FxCapstoneSmoke` cover both cancel and confirm paths. | Verified |
+| §3.2 | Title search, mode/result/date filters, counts and average half-moves are visible in the archive. Input validation covers required values, password rules, text lengths and the date range. Tests cover validation, report totals and filters. | Verified |
+| §3.4 | Settings > Data saves a SQLite snapshot without decrypting it. Restore validates the selected backup, requires confirmation, replaces the profile atomically and returns to login. `ProfileBackupTest` and `FxCapstoneSmoke` cover save, invalid backup, cancel, restore and re-login. The production native FileChooser is wired. Interactive native-picker evidence remains open because the smoke test supplies the file selection. | Partial |
 
-- `mvnw.cmd clean verify`: 457 tests passed, 376 in the engine and 81 in the app.
-- Classical Perft: initial depths 1–5 are 20, 400, 8,902, 197,281 and 4,865,609. Kiwipete depth 4 is 4,085,603.
-- The seeded Elemental simulation ran 100 games, 23,723 half-moves and accepted 824,835 generated candidates.
-- `jdeps --multi-release 25 -summary` reports `java.base` for the engine JAR. The approved sprites and visual assets match the v4.0 baseline in Git.
-- `FxDesignSmoke`, `FxCapstoneSmoke` and `FxMagicSmoke` passed with the final build on Windows. They cover account, archive, restore, UI geometry, promotion, elemental effects and the six abilities plus Self Thaw.
-- The test profiles, logs and installer output are excluded from the source commit. Public guide and deck screenshots use fictional data.
+## Delivery and course work
 
-## Windows acceptance outline
+| Brief | Requirement and evidence | Status |
+| --- | --- | --- |
+| §§3.5, 4.4, 5 | WiX and jpackage build a Windows EXE with Java 25 and both shortcuts. Development-host installation, upgrade, two launches with external Java removed from PATH and uninstall were verified with a disposable profile. The owner confirmed installing and starting approved v1.0.1 on their computer. An independent clean Windows PC or clean user-account test without Java remains open. | Partial |
+| §§3.5, 4.4 | SQLite lives under `%USERPROFILE%\.elementalchess` outside the installation folder. The installed/startup checks created the profile and uninstall preserved it. | Verified |
+| §5 | v1.0.0 is the required original release. v1.0.1 is the approved installer and UI. Published installers, SHA-256 sidecars, intended commit tags and guides/slides were checked. Both releases are public. | Verified |
+| §5 | Public repository, source, README, ignored build/profile outputs and AI log. The tracked-path audit found no database, backup, build cache, plaintext credentials or private settings. Repository access needs no instructor invitation while public. | Verified |
+| §5 | The history meets the 30 meaningful-commit threshold. At least ten distinct development dates are required; the verified history spans eight. Count reachable commits using `git rev-list --count HEAD`, exclude merge commits with `--no-merges` and count distinct recorded author dates with `git log --no-merges --format=%as HEAD`. | Partial |
+| §5 | README provides screenshots, features, wrapper and packaging commands, schema, guide and screencast preparation. The final shareable screencast URL and therefore the README video link are pending. | Partial |
+| §5 | Seven-page PDF includes actual screenshots, installation/removal, account, both modes, archive, backup, forgotten password and troubleshooting. The latest deck contains nine slides, notes timed to ten minutes, architecture, SQLite, security, AI and the live demo. | Verified |
+| §§5–6 | `AI_LOG.md` records dated sessions, AI/model, prompt summaries, retained and rejected work and verification. Corrections include the startup fix, menu label clipping, theme layout and presentation screenshot fitting. | Verified |
+| §5 | Voiced 5–8 minute 1080p screencast, including SQLite viewer and live restore, with an accessible link. EN and RU scripts, timed at 7:10, and a recording checklist are ready. | Pending |
+| §5, milestones | Earlier M1 proposal and M2/M3 submission status and course deadlines must be checked in Moodle. M4 needs the release, guide, slides, screencast and repository link. The Moodle text is ready for owner review and submission. | Pending |
+| §§7–8, Appendix B | Live ten-minute presentation and code defense by the student. The installed demonstration plan, bilingual defense and 25 likely questions are prepared. | Pending |
 
-The installer created both Start and Desktop shortcuts. It launched twice with external Java removed from PATH and used a disposable user home. The embedded runtime loaded the account FXML and SQLite profile. Uninstall removed the test executable and retained the profile. Windows UI automation could not exercise the installed form controls. Account creation, login, archive and restore were verified in the separate JavaFX scenario.
+## Verification detail
 
-For a fresh-PC check, use a Windows 10 or 11 user account without an external Java installation. Verify the installer checksum, install into the user account, check both shortcuts, create a local account, restart and sign in, and uninstall. Verify that the profile under the user's home remains after uninstall. Use a disposable test profile for the native backup and restore picker.
+- `mvnw.cmd -B clean verify` completed with 457 passing tests, 376 engine and 81 app, with zero failures, errors or skips. The same source previously built the released EXE.
+- Classical Perft initial depths 1–5 are 20, 400, 8,902, 197,281 and 4,865,609. Kiwipete depth 4 is 4,085,603. The seeded Elemental simulation ran 100 games, 23,723 half-moves and 824,835 accepted candidates.
+- `FxDesignSmoke`, `FxCapstoneSmoke` and `FxMagicSmoke` passed on Windows. `jdeps --multi-release 25 -summary` shows only `java.base` for the engine.
+- `mvnw.cmd -B -DskipTests install` passed. The normal `mvnw.cmd -pl elementalchess-app javafx:run` goal launched with a disposable home and successfully opened its schema. The existing local Maven repository supplied the engine artifact.
+- Previous evidence remains in the [test plan](TestPlan.md) and [AI log](../AI_LOG.md), including the 446-test JDK 21 baseline at `a19b030`, the packaged upgrade and uninstall, and the guide screenshot review.

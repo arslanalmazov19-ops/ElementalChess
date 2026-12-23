@@ -31,3 +31,4 @@ replay_pid*
 *.sqlite*
 *.ecbackup
 dist/
+/final_submission/

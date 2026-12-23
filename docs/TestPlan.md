@@ -66,6 +66,10 @@ The Java 25.0.4.1 clean build on 2026-12-23 passed 457 JUnit tests (376 engine a
 
 The verified v1.0.1 EXE upgraded a disposable v1.0.0 installation and kept its SQLite database byte-for-byte during MSI setup. The v1.0.1 libraries signed in to the existing test account and decrypted both stored archive fields. The Start and Desktop shortcuts were present. The installed launcher loaded the sign-in screen twice with external Java removed from PATH, and uninstall left the test database in place.
 
+### Final submission sign-off
+
+On 2026-12-23 the complete wrapper build and all three JavaFX scenarios above passed again at the approved v1.0.1 source. The local Maven install succeeded, and `mvnw.cmd -pl elementalchess-app javafx:run` opened the application and created the four tables in a disposable profile. The owner confirmed successful installation and startup of the approved v1.0.1 on their computer. The independent clean Windows run and the interactive native file chooser remain open. Both published installer checksums and both release tags were verified. See the [final requirements audit](CAPSTONE_M4_CHECKLIST.md).
+
 ## 2. Recorded v3.2 baseline
 
 The stabilization run on 2026-12-13 reproduced the full JUnit, Perft, simulation and dependency baseline below.
