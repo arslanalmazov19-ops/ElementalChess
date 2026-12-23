@@ -4,7 +4,7 @@ Target length is **7:10** at 1920×1080. Start with the [recording checklist](Re
 
 ## 0:00–0:45 · Install
 
-**Screen.** Show `ElementalChess-1.0.1.exe` from the v1.0.1 release. Double-click it, step through setup, and show the Desktop and Start shortcuts. Launch ElementalChess from Start. If setup takes longer, trim the wait while keeping the real steps on screen.
+**Screen.** Show `ElementalChess-1.0.2.exe` from the v1.0.2 release. Double-click it, step through setup, and show the Desktop and Start shortcuts. Launch ElementalChess from Start. If setup takes longer, trim the wait while keeping the real steps on screen.
 
 **Say.** “Hi, this is ElementalChess, my Capstone project. It is an offline chess game for two people on one computer. I’m running the Windows installer from GitHub. The installer includes Java and puts ElementalChess in the Start menu and on the desktop. I’ll show how to play a match, save it in a private archive, and recover it from a backup.”
 
@@ -44,14 +44,14 @@ SELECT private_notes, private_analysis FROM games;
 
 ## 5:45–6:55 · Show the source
 
-**Screen.** Use editor search to open the files under `elementalchess-app/src/main/java/com/elementalchess/app/`. Stop at `security/PasswordHash.java` (`derive`), `db/LocalAccounts.java` (`login`), `security/PrivateFields.java` (`encrypt`), and `db/GameArchive.java` (`list`, bound search parameters). A short stop at `db/ProfileBackup.java` (`restore`) is useful if there is time. Keep any credentials, salts and real database files off screen.
+**Screen.** Open `elementalchess-app/src/main/java/module-info.java`, then use tabs already open under `elementalchess-app/src/main/java/com/elementalchess/app/`. Show `security/PasswordHash.java` (`derive`), `security/PrivateFields.java` (`encrypt`), `db/GameArchive.java` (`list`, bound search parameters) and `db/ProfileBackup.java` (`restore`). Keep real credentials and profile files off screen.
 
-**Say.** “Here is the password code. PBKDF2 makes a salted value that the app can check at login. The password itself is never written to the database. A separate salt is used to derive the encryption key for the signed-in session. AES-GCM uses a new initialization vector for each encryption. Here in the archive query, Java puts the owner and search values into placeholders in a prepared statement. The search text is handled as a value. Restore validates a staged copy before replacing the current profile and clears the session when it succeeds.”
+**Say.** “This file declares the JavaFX application module. It requires the chess engine and SQLite, and only FXML gets access to the controller fields. PBKDF2 makes a salted value the app checks at login. A separate salt is used to derive the session key. AES-GCM uses a new initialization vector for each encryption. The archive query binds the owner and search values in a prepared statement. Restore checks a copy before replacing the current profile and sends me back to login.”
 
 ## 6:55–7:10 · Close
 
-**Screen.** Show the repository README and the two release pages. Pause on the v1.0.1 installer and checksum.
+**Screen.** Show the repository README and the v1.0.0 and v1.0.2 release pages. Pause on the v1.0.2 installer and checksum.
 
-**Say.** “Version 1.0.0 is the original academic release. Version 1.0.1 is the update I used for this demo. GitHub has both installers, the user guide and the slides. Thank you.”
+**Say.** “Version 1.0.0 is the original academic release. I used the 1.0.2 JPMS update. GitHub has the installers, the user guide and the slides. Thank you.”
 
 The recording and final sharing URL are pending. After recording, add the verified URL to the [Moodle text](Moodle-Submission.txt) and the project README.

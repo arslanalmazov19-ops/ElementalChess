@@ -21,8 +21,8 @@ from reportlab.platypus import Paragraph
 
 GUIDE = [
     ("Install ElementalChess", "install", [
-        ("Get the Windows package", "Download ElementalChess-1.0.1.exe from the navigation patch release. The original academic installer remains available under v1.0.0."),
-        ("Run the installer", "Open the EXE, choose the installation folder and finish setup. Open ElementalChess from Start or the desktop shortcut. The installer includes Java."),
+        ("Get the Windows package", "Download ElementalChess-1.0.2.exe from the JPMS patch release. The original academic installer remains available under v1.0.0."),
+        ("Run the installer", "Open the EXE, choose the installation folder and finish setup. Open ElementalChess from Start or the desktop shortcut. Java is included. To upgrade from v1.0.1, close the game, back up your profile and run the new EXE."),
         ("Uninstall", "Open Settings > Apps > Installed apps, select ElementalChess and choose Uninstall. Back up your profile first. The profile is stored separately under %USERPROFILE%\\.elementalchess."),
     ]),
     ("Create an account and sign in", "setup", [
@@ -66,10 +66,10 @@ SLIDES = [
      ("Classic follows standard chess rules.", "Elemental adds mana, spells and timed effects.",
       "The two-language interface offers six board themes."), "elemental",
      "0:55. Open Elemental Chess. Point out the turn, move history and mana. Select the e2 pawn and explain Fire Dash."),
-    ("From FXML to the database", "The JavaFX app calls the engine and local data services.",
-     ("JavaFX controllers handle the screen and input.", "The independent engine returns immutable GameState snapshots.",
-      "JDBC services run on a background worker."), None,
-     "1:00. Show the two Maven modules. GameController receives a snapshot and does not issue SQL. Explain how UI responsiveness is preserved while login derives a key."),
+    ("From FXML to the database", "Two named Java modules separate chess rules from the desktop app.",
+     ("The engine exports only its API and immutable models.", "The app opens controllers and custom views to JavaFX FXML.",
+      "SQLite supplies a JDBC driver. Database work runs off the UI thread."), None,
+     "1:00. Open the two module-info.java files. Explain the engine exports and qualified FXML opens. Show how the app reads SQLite through its JDBC provider without putting SQL in GameController."),
     ("The archive links games and moves", "A LEFT JOIN keeps completed matches with zero moves in the table.",
      ("users → games → moves", "games owns the date, mode, result and editable private fields.",
       "moves records a deterministic order and full action details."), "archive",
@@ -82,10 +82,10 @@ SLIDES = [
      ("Open Settings > Data and choose Backup Database.", "Confirm before replacing the current profile.",
       "Restore returns to login with the backup’s credentials."), "backup",
      "1:15. Use the installed app. Back up from Settings > Data, delete the demo match, return to Data to restore, and log in. Show the same row is present again."),
-    ("The Windows package bundles Java", "The Maven Wrapper verifies the build before jpackage runs.",
-     ("The Windows navigation patch is v1.0.1.", "The original M4 installer is v1.0.0.",
-      "Desktop scenarios exercise JavaFX navigation and restore."), None,
-     "0:55. Explain the packaging script and bundled runtime. Show the original v1.0.0 release, the v1.0.1 patch asset and checksum, and the Perft and installer evidence."),
+    ("The Windows package bundles Java", "jpackage links the application, JavaFX and SQLite into the runtime.",
+     ("The JPMS patch installer is v1.0.2.", "The original M4 installer is v1.0.0.",
+      "The isolated Windows run checks fresh install, upgrade and uninstall."), None,
+     "0:55. Show the original release and the v1.0.2 EXE and checksum. Show the packaging script and explain how the v1.0.1 upgrade retains the account and archive in the user profile."),
     ("AI changes were checked in the app", "The AI log records the prompts, changes and evidence.",
      ("Widened the Archive button after inspecting the first render.",
       "Made the maximized-window check independent of display size.",
@@ -133,7 +133,7 @@ def guide(out, images):
             y -= 65
         if y < 45:
             raise ValueError(f"Guide content overflow on page {page}: {y}")
-        paragraph(pdf, f"Navigation patch v1.0.1  /  {page} of {len(GUIDE)}", 48, 35, 516, 9, "#604C6C")
+        paragraph(pdf, f"ElementalChess v1.0.2  /  {page} of {len(GUIDE)}", 48, 35, 516, 9, "#604C6C")
         pdf.showPage()
     pdf.save()
 
