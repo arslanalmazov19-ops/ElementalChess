@@ -1,6 +1,6 @@
 # Software Design Document — ElementalChess Capstone M4
 
-- **Baseline** — [SRS Capstone](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
+- **Baseline** — [Capstone navigation](SRS_v4.2_Capstone.md), [Capstone v4.1](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
 - **Scope** — Implemented two-player desktop application
 - **Evidence** — [Test plan and baseline](TestPlan.md)
 
@@ -50,7 +50,9 @@ One accepted action produces one move record. `Impact` preserves the attempted t
 
 ## 5. Presentation and interaction
 
-`ElementalChessApplication` opens the local setup or login view. `Navigation` owns one stage and guards the menu and its authenticated routes. Opening settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme and legal-dot preference using local Java Preferences. Its theme thumbnails draw the same resource layers as the playing screen.
+`ElementalChessApplication` opens the local setup or login view. `Navigation` owns one stage and guards its authenticated routes. `MainMenu` maps the two primary actions directly to the corresponding game modes. It shows the authenticated session's username in a JavaFX menu button. Selecting Log out delegates to the existing session cleanup.
+
+Opening Settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme and legal-dot preference using local Java Preferences. Theme thumbnails draw the same resource layers as the playing screen. The Data tab embeds `BackupView`, which delegates to `ProfileBackup` and uses a FileChooser and confirmation dialogs. Data actions are immediate. The General and Themes tabs and Back are disabled during a file operation. Successful restore clears the active session and opens login.
 
 `GameController` owns FXML interaction, bilingual history, confirmations, the anchored promotion popup, and result actions. `GameSession` holds the snapshot, caches ordinary actions and prospective claims, and filters complete ability candidates by pending selection. Q and Escape can clear a staged cast locally. Input unlock is guarded by the identity of the snapshot that initiated the animation.
 
@@ -78,5 +80,6 @@ The main timelines retain their v3.2 durations. Elemental promotion adds a desti
 - [State diagram — gameplay, selection and draw offer](uml/state-diagram.puml)
 - [Use cases](uml/use-case.puml)
 - [Capstone storage and application tiers](uml/capstone-storage.puml)
+- [Authenticated menu and settings flow](uml/capstone-navigation.puml)
 
 Deferred design directions are listed in the [development backlog](balance-backlog.md).
