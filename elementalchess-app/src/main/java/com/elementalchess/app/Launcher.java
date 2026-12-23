@@ -1,6 +1,6 @@
 package com.elementalchess.app;
 
-/** Entry point for the packaged classpath application. */
+/** Entry point for Maven and packaged launches. */
 public final class Launcher {
     private Launcher() { }
 
