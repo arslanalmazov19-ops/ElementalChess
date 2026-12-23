@@ -2,7 +2,9 @@ package com.elementalchess.app;
 
 import com.elementalchess.app.db.ProfileBackup;
 import com.elementalchess.app.db.Session;
-import com.elementalchess.app.view.VisualAssets;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -10,7 +12,6 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -28,12 +29,10 @@ final class BackupView extends VBox {
     private final Runnable restored;
     private final Picker picker;
     private final Label status = new Label();
-    private final Button backup;
-    private final Button restore;
-    private final Button back;
+    private final ReadOnlyBooleanWrapper working = new ReadOnlyBooleanWrapper();
 
     BackupView(Language language, Window window, Session session, ProfileBackup profiles, UiWorker worker,
-               Runnable menu, Runnable restored, Picker picker) {
+               Runnable restored, Picker picker) {
         super(15);
         this.language = language;
         this.window = window;
@@ -42,23 +41,23 @@ final class BackupView extends VBox {
         this.worker = worker;
         this.restored = restored;
         this.picker = picker;
-        setMaxSize(620, USE_PREF_SIZE);
-        getStyleClass().addAll("settings-panel", "backup-form");
-        var title = new Label(text("Копирование и восстановление", "Backup & Restore"));
-        title.setFont(VisualAssets.titleFont(35));
-        var summary = new Label(text("Копия включает аккаунт и архив партий. Для доступа после восстановления нужен пароль из копии.",
-                "The backup contains the account and game archive. To sign in after restoring, use the password for that backup."));
-        summary.setWrapText(true);
+        setMaxWidth(710);
+        setAlignment(Pos.CENTER);
+        getStyleClass().add("backup-form");
+        var backup = action("createBackup", text("Копировать базу данных", "Backup Database"), this::backup,
+                text("Сохраните аккаунт и архив партий в выбранный файл. Личные записи останутся зашифрованными.",
+                        "Save your account and game archive to a file of your choice. Private records stay encrypted."));
+        var restore = action("restoreBackup", text("Восстановить базу", "Restore Database"), this::restore,
+                text("Замените текущие данные резервной копией. Затем войдите с паролем из этой копии.",
+                        "Replace the current data with a backup. Then sign in using the password for that backup."));
         status.setId("backupStatus");
         status.setWrapText(true);
         status.setMinHeight(44);
-        backup = button("createBackup", text("Создать копию", "Create Backup"), this::backup);
-        restore = button("restoreBackup", text("Восстановить", "Restore Backup"), this::restore);
-        back = button("backupBack", text("Главное меню", "Main Menu"), menu);
-        var spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        getChildren().setAll(title, summary, new HBox(8, backup, restore, spacer, back), status);
+        status.setMaxWidth(Double.MAX_VALUE);
+        getChildren().setAll(backup, restore, status);
     }
+
+    ReadOnlyBooleanProperty workingProperty() { return working.getReadOnlyProperty(); }
 
     private void backup() {
         Path destination = picker.choose(window, language, false);
@@ -111,17 +110,24 @@ final class BackupView extends VBox {
     }
 
     private void busy(boolean busy) {
-        backup.setDisable(busy);
-        restore.setDisable(busy);
-        back.setDisable(busy);
+        working.set(busy);
         if (busy) status.setText(text("Подождите…", "Please wait…"));
     }
 
-    private static Button button(String id, String text, Runnable action) {
+    private HBox action(String id, String text, Runnable action, String description) {
         var button = new Button(text);
         button.setId(id);
         button.setOnAction(event -> action.run());
-        return button;
+        button.setMinWidth(228);
+        button.disableProperty().bind(working);
+        var detail = new Label(description);
+        detail.setWrapText(true);
+        detail.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(detail, Priority.ALWAYS);
+        var row = new HBox(18, button, detail);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("backup-action");
+        return row;
     }
 
     private String text(String ru, String en) { return language.text(ru, en); }

@@ -32,6 +32,51 @@
     -fx-opacity: 0.68;
     -fx-border-image-source: url("assets/menu/buttons/disabled.png");
 }
+.primary-menu-action {
+    -fx-pref-width: 344px;
+    -fx-min-height: 53px;
+    -fx-font-size: 19px;
+}
+.secondary-menu-action {
+    -fx-pref-width: 185px;
+    -fx-min-height: 43px;
+    -fx-font-size: 16px;
+    -fx-graphic-text-gap: 8px;
+    -fx-padding: 4 5;
+    -fx-border-image-width: 10 15 10 15;
+}
+.menu-exit {
+    -fx-pref-width: 110px;
+    -fx-min-height: 38px;
+    -fx-font-size: 16px;
+    -fx-padding: 3 10;
+    -fx-border-image-width: 9 18 9 18;
+}
+.account-menu {
+    -fx-min-height: 42px;
+    -fx-padding: 4 7 4 9;
+    -fx-background-color: rgba(29, 23, 41, 0.96);
+    -fx-background-radius: 6;
+    -fx-border-color: #8c77a3;
+    -fx-border-radius: 6;
+}
+.account-menu:hover, .account-menu:focused, .account-menu:showing {
+    -fx-background-color: #473655;
+    -fx-border-color: #d6b9ff;
+}
+.account-menu > .label {
+    -fx-text-fill: #f7edff;
+    -fx-graphic-text-gap: 8px;
+}
+.account-menu > .arrow-button > .arrow { -fx-background-color: #e3d7f3; }
+.account-menu .context-menu {
+    -fx-background-color: #261e33;
+    -fx-background-radius: 5;
+    -fx-border-color: #8c77a3;
+    -fx-border-radius: 5;
+    -fx-padding: 4;
+}
+.account-menu .menu-item:focused { -fx-background-color: #544068; }
 .settings-panel {
     -fx-background-color: rgba(29, 23, 41, 0.97);
     -fx-border-color: #8c77a3;
@@ -50,7 +95,7 @@
 }
 .settings-panel .tab:selected { -fx-background-color: #665082; }
 .settings-panel .tab-label, .settings-panel .check-box { -fx-text-fill: #f1e7fb; }
-.settings-panel .tile-pane { -fx-padding: 8; }
+.settings-panel .theme-grid { -fx-padding: 8; }
 .settings-controls {
     -fx-background-color: #272033;
     -fx-background-radius: 6;
@@ -81,7 +126,15 @@
 }
 .archive-form .table-cell { -fx-text-fill: #f1e7fb; }
 .archive-form .table-row-cell:selected { -fx-background: #604979; }
-.backup-form .button { -fx-min-height: 42px; }
+.backup-form { -fx-padding: 12 10; }
+.backup-form .button { -fx-min-height: 44px; }
+.backup-action {
+    -fx-padding: 17 18;
+    -fx-background-color: #272033;
+    -fx-background-radius: 7;
+    -fx-border-color: #594a69;
+    -fx-border-radius: 7;
+}
 .theme-card {
     -fx-background-color: #272033;
     -fx-border-color: #594a69;

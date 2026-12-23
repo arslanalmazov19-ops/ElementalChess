@@ -1,15 +1,16 @@
 # ElementalChess
 
-ElementalChess v4.0 is an offline, two-player chess game for Windows. Play Classic Chess or switch to Elemental Chess for spells, mana and timed effects. Create a local account on first launch and sign in to play or access your match archive.
+ElementalChess is an offline, two-player chess game for Windows. Create a local account on first launch and sign in to play Classic Chess or Elemental Chess, which adds spells, mana and timed effects.
 
-![Elemental Chess on Windows](docs/submission/screenshots/elemental.jpg)
+![ElementalChess main menu on Windows](docs/submission/screenshots/menu.jpg)
 
-The academic installer uses version `1.0.0`. The name v4.0 describes the game and its interface.
+The original Capstone installer is `v1.0.0`. The `v1.0.1` navigation patch keeps the v4.0 artwork and game rules.
 
-[Download the Windows installer from GitHub](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0)
+[Navigation patch v1.0.1](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.1) · [Original academic release v1.0.0](https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0)
 
 ## Play and settings
 
+- Start either mode directly from the main menu. Game Archive and Settings sit below the game buttons. Select your username in the upper-right corner to log out.
 - Select a piece and destination with the mouse, or drag a piece directly. Right-click marks a square, and right-drag draws a Pixel Arrow. **Esc** clears annotations and cancels a pending action.
 - In Elemental Chess, **Q** or **Cast Ability** starts targeting. Press **Q** again or **Esc** to cancel before committing. The ability panel displays the available targets or follow-up actions, current cost, and actual cooldown.
 - Use Settings from the main menu or after a match to choose Russian or English, show or hide legal move dots, and select one of six board themes. Apply saves the choices locally. Back discards any unapplied edits.
@@ -19,7 +20,7 @@ The academic installer uses version `1.0.0`. The name v4.0 describes the game an
 
 - The Game Archive lists finished matches with their date, mode, result and move count. Search titles, filter by mode, result or date, inspect actual moves, edit the title and private fields, or confirm deletion.
 - Summary counts cover the full account archive and include both sides' wins, draws and average half-moves per match. One action by White or Black counts as one half-move, including a stationary spell.
-- Backup & Restore copies the SQLite profile to a file you choose. Restore replaces the current profile after confirmation and returns you to the login screen. Keep your password to sign in to the restored profile.
+- In Settings > Data, choose Backup Database to save the profile to a file. Restore Database replaces the current profile after validation and confirmation, then returns you to login. Use the password from the backup to sign in.
 
 ![Game Archive on Windows](docs/submission/screenshots/archive.jpg)
 
@@ -40,7 +41,7 @@ On Linux/macOS use `./mvnw` for these commands. Themes, fonts and piece art load
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1 -WixBin C:\Tools\WiX\bin
 ```
 
-The script verifies the build and writes `dist/ElementalChess-1.0.0.exe` and its SHA-256 checksum. The Windows package contains a Java runtime and uses the default jpackage application icon.
+The script verifies the build and writes `dist/ElementalChess-1.0.1.exe` and its SHA-256 checksum. The Windows package contains a Java runtime and uses the default jpackage application icon.
 
 ## Architecture and documentation
 
@@ -57,4 +58,4 @@ The profile is stored in `%USERPROFILE%\.elementalchess\elementalchess.db`. PBKD
 
 [User guide (PDF)](docs/submission/ElementalChess-User-Guide.pdf) · [Capstone submission index](docs/submission/README.md) · [Acceptance checklist](docs/CAPSTONE_M4_CHECKLIST.md) · [AI use log](AI_LOG.md) · [Screencast script](docs/submission/Screencast.md)
 
-[Capstone requirements](docs/SRS_v4.1_Capstone.md) · [v4.0 visual baseline](docs/SRS_v4.0.md) · [v3.2 rules baseline](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Deferred work](docs/balance-backlog.md)
+[Navigation requirements](docs/SRS_v4.2_Capstone.md) · [Original Capstone requirements](docs/SRS_v4.1_Capstone.md) · [v4.0 visual baseline](docs/SRS_v4.0.md) · [v3.2 rules baseline](docs/SRS_v3.2.md) · [System design](docs/SDD.md) · [Test plan](docs/TestPlan.md) · [Deferred work](docs/balance-backlog.md)

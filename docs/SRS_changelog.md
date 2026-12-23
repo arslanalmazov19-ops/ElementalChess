@@ -1,5 +1,9 @@
 # SRS Change Log — Elemental Chess
 
+## Capstone navigation patch
+
+- [SRS v4.2](SRS_v4.2_Capstone.md) records the direct game actions, compact account menu, three Settings tabs and database actions under Data.
+
 ## Capstone M4 academic delivery
 
 - [SRS v4.1 Capstone](SRS_v4.1_Capstone.md) adds required local accounts, an encrypted match archive, SQLite snapshots, larger v4 controls, Java 25 and Windows packaging.

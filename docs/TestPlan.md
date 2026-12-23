@@ -1,6 +1,6 @@
 # Software Test Plan — ElementalChess
 
-- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [SDD](SDD.md)
+- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [Navigation patch](SRS_v4.2_Capstone.md), [SDD](SDD.md)
 - **Baseline** — Approved v3.2 gameplay with automated evidence and a partially completed manual checklist
 
 ## 1. Automated verification
@@ -11,7 +11,7 @@ Run from the repository root using JDK 25. Section 2 preserves the earlier JDK 2
 .\mvnw.cmd --version
 .\mvnw.cmd clean verify
 git diff --check
-jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.0.jar
+jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.1.jar
 ```
 
 Expected engine dependency summary is `java.base`. Launch the JavaFX module after `mvnw.cmd -DskipTests install` installs the verified reactor artifacts.
@@ -36,6 +36,35 @@ Rejected actions should preserve the original snapshot, including position, reso
 ### Windows package verification
 
 The 2026-12-22 release build passed 457 JUnit tests on Java 25.0.4.1. The three desktop smoke programs passed. The actual Windows EXE installed into a disposable directory and created both shortcuts. Two launches with external Java removed from PATH loaded the account FXML and the SQLite profile with the bundled Java runtime. Uninstall removed the test executable and retained its database. Interactive account entry was exercised through the desktop smoke on the same JavaFX app. A separate Windows machine or user account with no Java installation remains to be checked.
+
+### Navigation patch desktop regression
+
+After the clean build on Windows, run the three desktop harnesses with Java 25. They use disposable preferences and profiles. Adjust the Maven local repository path if needed.
+
+```powershell
+$repo = Join-Path $env:USERPROFILE '.m2/repository'
+$fx = (@('base', 'graphics', 'controls', 'fxml') | ForEach-Object {
+    Join-Path $repo "org/openjfx/javafx-$_/25.0.5/javafx-$_-25.0.5-win.jar"
+}) -join ';'
+$sqlite = Join-Path $repo 'org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0.jar'
+$classes = "elementalchess-app/target/classes;elementalchess-engine/target/classes;elementalchess-app/target/test-classes;$sqlite"
+foreach ($test in @('FxDesignSmoke', 'FxCapstoneSmoke', 'FxMagicSmoke')) {
+    java --enable-native-access=javafx.graphics,ALL-UNNAMED --module-path $fx --add-modules javafx.controls,javafx.fxml -cp $classes "com.elementalchess.app.$test" "target/navigation-$test" --quick
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+```
+
+| Harness | Navigation patch checks |
+| --- | --- |
+| `FxDesignSmoke` | Direct mode entry, full menu labels, keyboard account popup, six theme cards visible together, saved language and theme, geometry during confirmation and result, 826×630, 1280×720, 1600×900 and maximized scenes. |
+| `FxCapstoneSmoke` | First-run setup, generic login error, account logout, protected navigation denial, archive CRUD/filter/report, Data tab backup, cancelled picker and confirmation, rejected invalid restore, successful restore and re-login. |
+| `FxMagicSmoke` | Both game modes, board bounds, castling, en passant, promotions, draw flows, spells, effects and animations. |
+
+`FxCapstoneSmoke` controls the picker result through the existing test seam. The production branch uses a native FileChooser. Manual checks of the native chooser, additional Windows scaling settings, and an independent Windows installation without Java are listed in the [delivery checklist](CAPSTONE_M4_CHECKLIST.md).
+
+The Java 25.0.4.1 clean build on 2026-12-23 passed 457 JUnit tests (376 engine and 81 desktop application). Perft and the 100-game seed suite passed. All three JavaFX smoke harnesses passed. The maximized client area was 1280×729 on the test display. `jdeps` reported only `java.base` and the engine sources and approved visual assets matched the original Capstone tag.
+
+The verified v1.0.1 EXE upgraded a disposable v1.0.0 installation and kept its SQLite database byte-for-byte during MSI setup. The v1.0.1 libraries signed in to the existing test account and decrypted both stored archive fields. The Start and Desktop shortcuts were present. The installed launcher loaded the sign-in screen twice with external Java removed from PATH, and uninstall left the test database in place.
 
 ## 2. Recorded v3.2 baseline
 

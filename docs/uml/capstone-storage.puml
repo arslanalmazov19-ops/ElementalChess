@@ -3,9 +3,12 @@ skinparam linetype ortho
 
 package "JavaFX application" {
   [Navigation] --> [AccountController]
+  [Navigation] --> [MainMenu]
+  [MainMenu] ..> [Session] : display authenticated username
   [Navigation] --> [GameController]
   [Navigation] --> [ArchiveController]
-  [Navigation] --> [BackupView]
+  [Navigation] --> [SettingsView]
+  [SettingsView] --> [BackupView] : Data tab
   [AccountController] --> [LocalAccounts]
   [GameController] --> [Game engine] : immutable GameState
   [ArchiveController] --> [GameArchive]

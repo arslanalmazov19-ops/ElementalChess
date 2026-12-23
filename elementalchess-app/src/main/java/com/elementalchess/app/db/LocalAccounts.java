@@ -65,12 +65,13 @@ public final class LocalAccounts {
 
     public synchronized Reply login(String username, char[] password) throws SQLException {
         try {
-            Attempt attempt = database.transaction(connection -> authenticate(connection, username.strip(), password));
+            String principal = username.strip();
+            Attempt attempt = database.transaction(connection -> authenticate(connection, principal, password));
             if (attempt.account() == null) return new Reply(attempt.status(), null, attempt.remainingMs());
             var account = attempt.account();
             var fields = new PrivateFields(password, account.keySalt());
             logout();
-            active = new Session(database, account.id(), fields);
+            active = new Session(database, account.id(), principal, fields);
             return new Reply(Status.AUTHENTICATED, active, 0);
         } catch (GeneralSecurityException exception) {
             throw new SQLException("Could not open the local session", exception);

@@ -1,5 +1,7 @@
 # Defense and live demonstration
 
+Show the username menu when explaining logout. Open Settings > Data when demonstrating the backup and restore actions.
+
 Use the [presentation](ElementalChess-Capstone.pdf) and keep the installed app open on a disposable profile. Allow about nine minutes for the slides and live transitions. Keep the last minute for a brief restore recap before questions.
 
 ## Questions to practice
