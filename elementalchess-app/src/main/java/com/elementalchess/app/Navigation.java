@@ -107,11 +107,10 @@ final class Navigation {
         var multiplayer = menuButton("multiplayer", language().text("Сетевая игра · скоро", "Multiplayer · Soon"), () -> { });
         multiplayer.setDisable(true);
         var savedMatches = menuButton("gameArchive", language().text("Архив партий", "Game Archive"), this::showArchive);
-        var backup = menuButton("backupRestore", language().text("Копирование и восстановление", "Backup & Restore"), this::showBackup);
         var prefs = menuButton("settings", language().text("Настройки", "Settings"), this::showSettings);
         var logout = menuButton("logout", language().text("Выйти из аккаунта", "Log out"), this::logout);
         var exit = menuButton("exit", language().text("Выход", "Exit"), Platform::exit);
-        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, backup, prefs, logout, exit);
+        var group = new VBox(7, title, ornament, magic, classic, multiplayer, savedMatches, prefs, logout, exit);
         group.setAlignment(Pos.CENTER);
         VBox.setMargin(ornament, new Insets(0, 0, 12, 0));
         VBox.setMargin(multiplayer, new Insets(10, 0, 0, 0));
@@ -140,7 +139,9 @@ final class Navigation {
     }
 
     private void showSettingsForm(Runnable back, int tab) {
-        var view = new SettingsView(settings, draft -> {
+        var data = new BackupView(language(), scene.getWindow(), session, new ProfileBackup(database), worker,
+                this::finishSession, backupPicker);
+        var view = new SettingsView(settings, data, draft -> {
             var tabs = (javafx.scene.control.TabPane) scene.lookup("#settingsTabs");
             int selectedTab = tabs.getSelectionModel().getSelectedIndex();
             settings = draft;
@@ -189,14 +190,6 @@ final class Navigation {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not load the game archive", exception);
         }
-    }
-
-    private void showBackup() {
-        if (session == null) return;
-        var view = new BackupView(language(), scene.getWindow(), session, new ProfileBackup(database), worker,
-                this::showMenu, this::finishSession, backupPicker);
-        StackPane.setMargin(view, new Insets(16));
-        scene.setRoot(backdrop("menu/background.jpg", view, 0.48));
     }
 
     private void saveMatch(UUID matchId, GameState state) {

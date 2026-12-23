@@ -36,7 +36,7 @@ final class SettingsView {
     private final TabPane tabs;
     private final Canvas sample = new Canvas(340, 254);
 
-    SettingsView(UiPreferences initial, Consumer<UiPreferences> apply, Runnable back) {
+    SettingsView(UiPreferences initial, BackupView data, Consumer<UiPreferences> apply, Runnable back) {
         var locale = initial.language();
         var heading = new Label(locale.text("Настройки", "Settings"));
         heading.setFont(VisualAssets.titleFont(39));
@@ -83,8 +83,13 @@ final class SettingsView {
         var generalScroll = new ScrollPane(general);
         generalScroll.setFitToWidth(true);
         generalScroll.setFitToHeight(true);
-        tabs = new TabPane(new Tab(locale.text("Общие", "General"), generalScroll),
-                new Tab(locale.text("Темы", "Themes"), scroll));
+        var generalTab = new Tab(locale.text("Общие", "General"), generalScroll);
+        var themesTab = new Tab(locale.text("Темы", "Themes"), scroll);
+        var dataTab = new Tab(locale.text("Данные", "Data"), new javafx.scene.layout.StackPane(data));
+        dataTab.setId("settingsData");
+        generalTab.disableProperty().bind(data.workingProperty());
+        themesTab.disableProperty().bind(data.workingProperty());
+        tabs = new TabPane(generalTab, themesTab, dataTab);
         tabs.setId("settingsTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         var reset = new Button(locale.text("По умолчанию", "Reset to Default"));
@@ -96,6 +101,12 @@ final class SettingsView {
         var applyButton = new Button(locale.text("Применить", "Apply"));
         applyButton.setId("applySettings");
         applyButton.setOnAction(event -> apply.accept(new UiPreferences(language.getValue(), dots.isSelected(), theme())));
+        var showPreferences = tabs.getSelectionModel().selectedItemProperty().isNotEqualTo(dataTab);
+        reset.visibleProperty().bind(showPreferences);
+        reset.managedProperty().bind(showPreferences);
+        applyButton.visibleProperty().bind(showPreferences);
+        applyButton.managedProperty().bind(showPreferences);
+        backButton.disableProperty().bind(data.workingProperty());
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         var footer = new HBox(12, reset, spacer, backButton, applyButton);

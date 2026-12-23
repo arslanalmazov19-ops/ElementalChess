@@ -3,6 +3,7 @@ package com.elementalchess.app;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -11,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.Preferences;
 
 import static com.elementalchess.app.FxScenario.*;
@@ -21,6 +23,8 @@ public final class FxCapstoneSmoke {
         Path output = Files.createDirectories(Path.of(args[0]));
         Path profile = Files.createTempDirectory("elementalchess-capstone-").resolve("demo.db");
         Path backup = profile.resolveSibling("Demo backup Арxив.ecbackup");
+        Path invalid = Files.writeString(profile.resolveSibling("invalid.ecbackup"), "Smoke fixture");
+        var choice = new AtomicReference<Path>();
         var preferences = Preferences.userNodeForPackage(FxCapstoneSmoke.class).node("smoke-" + UUID.randomUUID());
         new UiPreferences(Language.EN, true, UiPreferences.DEFAULT.theme()).save(preferences);
         Platform.startup(() -> Platform.setImplicitExit(false));
@@ -28,7 +32,7 @@ public final class FxCapstoneSmoke {
             Stage stage = fx(() -> {
                 var window = new Stage();
                 var navigation = new Navigation(window, preferences, 1280, 720, profile,
-                        (owner, language, restore) -> backup);
+                        (owner, language, restore) -> choice.get());
                 window.setOnHidden(event -> navigation.close());
                 window.show();
                 return window;
@@ -85,11 +89,14 @@ public final class FxCapstoneSmoke {
             fire(scene, "archiveReset");
             until(() -> rows(scene) == 1);
             fire(scene, "archiveBack");
-            fire(scene, "backupRestore");
+            openData(scene);
             shot(scene, output, "09-backup-and-restore");
             fire(scene, "createBackup");
+            if (Files.exists(backup)) throw new AssertionError("Cancelled chooser created a backup");
+            choice.set(backup);
+            fire(scene, "createBackup");
             until(() -> ((Label) scene.lookup("#backupStatus")).getText().equals("Backup saved."));
-            fire(scene, "backupBack");
+            fire(scene, "backSettings");
             fire(scene, "gameArchive");
             until(() -> rows(scene) == 1);
             selectFirst(scene);
@@ -101,7 +108,21 @@ public final class FxCapstoneSmoke {
             fire(awaitDialog("archiveConfirmDelete"), "archiveConfirmDelete");
             until(() -> rows(scene) == 0);
             fire(scene, "archiveBack");
-            fire(scene, "backupRestore");
+            openData(scene);
+            choice.set(null);
+            fire(scene, "restoreBackup");
+            await(scene, "backSettings");
+            choice.set(invalid);
+            modal(scene, "restoreBackup");
+            fire(awaitDialog("backupConfirm"), "backupConfirm");
+            until(() -> ((Label) scene.lookup("#backupStatus")).getText().startsWith("Restore failed."));
+            fire(scene, "backSettings");
+            fire(scene, "gameArchive");
+            until(() -> rows(scene) == 0 &&
+                    ((Label) scene.lookup("#archiveReport")).getText().contains("Total 0"));
+            fire(scene, "archiveBack");
+            openData(scene);
+            choice.set(backup);
             modal(scene, "restoreBackup");
             fire(awaitDialog("backupCancel"), "backupCancel");
             await(scene, "restoreBackup");
@@ -134,6 +155,21 @@ public final class FxCapstoneSmoke {
             return null;
         });
         await(scene, "playClassic");
+    }
+
+    private static void openData(Scene scene) throws Exception {
+        fx(() -> {
+            click(scene, "settings");
+            var tabs = (TabPane) scene.lookup("#settingsTabs");
+            var data = tabs.getTabs().stream().filter(tab -> "settingsData".equals(tab.getId())).findFirst().orElseThrow();
+            tabs.getSelectionModel().select(data);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            if (scene.lookup("#applySettings").isVisible() || scene.lookup("#resetSettings").isVisible()) {
+                throw new AssertionError("Data operations must be independent of Apply and Reset");
+            }
+            return null;
+        });
     }
 
     static void fire(Scene scene, String id) throws Exception {

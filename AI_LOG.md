@@ -62,3 +62,9 @@
 - Published the source materials and acceptance checklist with the release candidate. Remaining: attach the verified installer and course documents to the GitHub release. The student records the voiced video and submits the materials in Moodle.
 
 OpenAI. (2026). *Codex (GPT-6)* [Large language model]. https://openai.com/codex/
+
+## 2026-12-23 · Codex, GPT-6 · Navigation patch
+
+- Prompt summary: make the two game modes prominent, place backup and restore in Settings, expose logout through the authenticated username, and refresh the verified academic materials.
+- Data checkpoint: reused the backup view and service in Settings > Data. During an operation, other tabs and Back are disabled. Apply and Reset belong to General and Themes.
+- The Java 25 application suite and the real JavaFX Capstone scenario passed. The scenario covered a cancelled picker, a rejected invalid restore, a cancelled confirmation, and a successful restore followed by login. Reviewed the Data screenshot. Next: simplify the menu and test account logout.
