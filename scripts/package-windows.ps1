@@ -24,7 +24,8 @@ try {
     & .\mvnw.cmd -B -Pwindows-installer clean verify
     if ($LASTEXITCODE -ne 0) { throw 'Maven verification failed.' }
 
-    $version = '1.0.0'
+    $project = [xml](Get-Content -LiteralPath 'pom.xml' -Raw)
+    $version = [string]$project.project.version
     $inputDir = Join-Path $root 'elementalchess-app/target/installer-input'
     $packageDir = Join-Path $root 'elementalchess-app/target/windows-package'
     $dist = Join-Path $root 'dist'
