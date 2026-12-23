@@ -1,0 +1,214 @@
+.root {
+    -fx-base: #262036;
+    -fx-accent: #bb9ae6;
+    -fx-focus-color: #d6b9ff;
+    -fx-faint-focus-color: transparent;
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 16px;
+}
+.label { -fx-text-fill: #ece3f0; }
+.menu-title {
+    -fx-text-fill: #f8eeff;
+    -fx-effect: dropshadow(gaussian, #251530, 9, 0.45, 0, 3);
+}
+.arcane-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #f7edff;
+    -fx-border-image-source: url("assets/menu/buttons/normal.png");
+    -fx-border-image-slice: 14 30 14 30 fill;
+    -fx-border-image-width: 12 28 12 28;
+    -fx-border-image-repeat: stretch;
+    -fx-pref-width: 330px;
+    -fx-min-height: 46px;
+    -fx-padding: 8px 15px;
+    -fx-font-size: 18px;
+    -fx-cursor: hand;
+}
+.arcane-button:hover, .arcane-button:focused {
+    -fx-border-image-source: url("assets/menu/buttons/hover.png");
+}
+.arcane-button:pressed { -fx-opacity: 0.78; }
+.arcane-button:disabled {
+    -fx-opacity: 0.68;
+    -fx-border-image-source: url("assets/menu/buttons/disabled.png");
+}
+.primary-menu-action {
+    -fx-pref-width: 344px;
+    -fx-min-height: 53px;
+    -fx-font-size: 19px;
+}
+.secondary-menu-action {
+    -fx-pref-width: 185px;
+    -fx-min-height: 43px;
+    -fx-font-size: 16px;
+    -fx-graphic-text-gap: 8px;
+    -fx-padding: 4 5;
+    -fx-border-image-width: 10 15 10 15;
+}
+.menu-exit {
+    -fx-pref-width: 110px;
+    -fx-min-height: 38px;
+    -fx-font-size: 16px;
+    -fx-padding: 3 10;
+    -fx-border-image-width: 9 18 9 18;
+}
+.account-menu {
+    -fx-min-height: 42px;
+    -fx-padding: 4 7 4 9;
+    -fx-background-color: rgba(29, 23, 41, 0.96);
+    -fx-background-radius: 6;
+    -fx-border-color: #8c77a3;
+    -fx-border-radius: 6;
+}
+.account-menu:hover, .account-menu:focused, .account-menu:showing {
+    -fx-background-color: #473655;
+    -fx-border-color: #d6b9ff;
+}
+.account-menu > .label {
+    -fx-text-fill: #f7edff;
+    -fx-graphic-text-gap: 8px;
+}
+.account-menu > .arrow-button > .arrow { -fx-background-color: #e3d7f3; }
+.account-menu .context-menu {
+    -fx-background-color: #261e33;
+    -fx-background-radius: 5;
+    -fx-border-color: #8c77a3;
+    -fx-border-radius: 5;
+    -fx-padding: 4;
+}
+.account-menu .menu-item:focused { -fx-background-color: #544068; }
+.settings-panel {
+    -fx-background-color: rgba(29, 23, 41, 0.97);
+    -fx-border-color: #8c77a3;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 18 23 20 23;
+}
+.settings-panel .tab-pane, .settings-panel .tab-header-background,
+.settings-panel .scroll-pane, .settings-panel .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+.settings-panel .tab {
+    -fx-background-color: #32283f;
+    -fx-padding: 8 23 8 23;
+    -fx-font-size: 17px;
+}
+.settings-panel .tab:selected { -fx-background-color: #665082; }
+.settings-panel .tab-label, .settings-panel .check-box { -fx-text-fill: #f1e7fb; }
+.settings-panel .theme-grid { -fx-padding: 8; }
+.settings-controls {
+    -fx-background-color: #272033;
+    -fx-background-radius: 6;
+    -fx-border-color: #594a69;
+    -fx-border-radius: 6;
+    -fx-padding: 22;
+}
+.settings-controls .choice-box, .settings-controls .check-box,
+.settings-footer .button { -fx-min-height: 43px; }
+.settings-footer .button { -fx-padding: 6 18; }
+.account-form .text-field, .account-form .button { -fx-min-height: 44px; }
+.archive-form .text-field, .archive-form .button, .archive-form .combo-box,
+.archive-form .date-picker { -fx-min-height: 42px; }
+.account-form .text-field, .archive-form .text-field, .dialog-pane .text-input {
+    -fx-control-inner-background: #30273f;
+    -fx-text-fill: #f1e7fb;
+    -fx-prompt-text-fill: #c9b9da;
+}
+.account-form .button:default {
+    -fx-base: #70538e;
+    -fx-text-fill: #fcf5ff;
+}
+.archive-form .table-view {
+    -fx-fixed-cell-size: 36px;
+    -fx-control-inner-background: #282134;
+    -fx-control-inner-background-alt: #31283e;
+    -fx-table-cell-border-color: #453852;
+}
+.archive-form .table-cell { -fx-text-fill: #f1e7fb; }
+.archive-form .table-row-cell:selected { -fx-background: #604979; }
+.backup-form { -fx-padding: 12 10; }
+.backup-form .button { -fx-min-height: 44px; }
+.backup-action {
+    -fx-padding: 17 18;
+    -fx-background-color: #272033;
+    -fx-background-radius: 7;
+    -fx-border-color: #594a69;
+    -fx-border-radius: 7;
+}
+.theme-card {
+    -fx-background-color: #272033;
+    -fx-border-color: #594a69;
+    -fx-border-radius: 5;
+    -fx-text-fill: #f1e7fb;
+    -fx-padding: 7;
+    -fx-graphic-text-gap: 7px;
+}
+.theme-card:selected, .theme-card:focused { -fx-border-color: #d0a3ff; }
+.theme-card:selected { -fx-background-color: #554066; }
+.game-shell { -fx-padding: 12 14 12 14; }
+.arcane-panel, .player-bar {
+    -fx-background-color: rgba(31, 24, 44, 0.94);
+    -fx-border-color: #71617e;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+}
+.game-side, .ability-panel, .result-card { -fx-padding: 10; }
+.ability-scroll, .ability-scroll > .viewport { -fx-background-color: transparent; }
+.player-bar {
+    -fx-padding: 3 6 3 7;
+}
+.player-bar:active { -fx-border-color: #d2acee; -fx-background-color: rgba(57, 43, 76, 0.98); }
+.player-name { -fx-font-weight: bold; }
+.mana-meter { -fx-padding: 1 2 1 2; }
+.mana-meter .label { -fx-font-size: 11px; }
+.piece-title {
+    -fx-font-family: "Cormorant Garamond", "Times New Roman";
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.element-name { -fx-text-fill: #c3a8e1; -fx-font-size: 14px; }
+.ability-panel .button, .game-side .button { -fx-padding: 5 6; -fx-min-height: 42px; }
+.game-side .button { -fx-font-size: 15px; }
+.history-columns { -fx-padding: 2 2; -fx-border-color: #63536e transparent transparent transparent; }
+.history-columns .label { -fx-text-fill: #d3bfdc; -fx-font-size: 14px; }
+.v4-history { -fx-background-color: transparent; -fx-padding: 0; }
+.v4-history .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #e5dae9;
+    -fx-padding: 4 2;
+    -fx-font-size: 15px;
+}
+.v4-history .list-cell:filled:odd { -fx-background-color: rgba(255,255,255,0.045); }
+.v4-history .list-cell:selected { -fx-background-color: #4b3959; }
+.action-card, .promotion-chooser {
+    -fx-padding: 5;
+    -fx-background-color: #30243f;
+    -fx-border-color: #ba94db;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+.promotion-chooser .button {
+    -fx-padding: 2;
+    -fx-background-color: #30263f;
+    -fx-border-color: #736087;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+.promotion-chooser .button:focused, .promotion-chooser .button:hover {
+    -fx-background-color: #59456f;
+    -fx-border-color: #e2bdff;
+}
+.promotion-chooser .button:pressed { -fx-background-color: #413252; }
+.result-overlay { -fx-background-color: rgba(10, 7, 19, 0.50); }
+.result-card { -fx-padding: 17 26 20 26; }
+.result-score { -fx-font-size: 25px; -fx-font-weight: bold; }
+.result-card .button { -fx-padding: 6 14; -fx-min-height: 42px; }
+.game-shell .button { -fx-text-fill: #f4ebfa; }
+.game-layout:compact { -fx-font-size: 14px; }
+.game-layout:compact .ability-panel .button, .game-layout:compact .game-side .button {
+    -fx-font-size: 13px;
+    -fx-min-height: 35px;
+}
+.game-layout:compact .v4-history .list-cell, .game-layout:compact .history-columns .label {
+    -fx-font-size: 12px;
+}

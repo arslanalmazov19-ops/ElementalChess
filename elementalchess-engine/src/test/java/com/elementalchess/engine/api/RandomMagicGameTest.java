@@ -107,7 +107,8 @@ class RandomMagicGameTest {
         return switch (action) {
             case Move move -> "M" + move.from().notation() + move.to().notation() + move.promotion();
             case AbilityAction cast -> "A" + cast.caster().value() + cast.ability() + cast.target().notation()
-                    + cast.intermediate().map(Position.Square::notation).orElse("") + cast.promotion();
+                    + cast.intermediate().map(Position.Square::notation).orElse("")
+                    + cast.followUp().map(Position.Square::notation).orElse("") + cast.promotion();
         };
     }
 
@@ -140,16 +141,22 @@ class RandomMagicGameTest {
         assertTrue(ids.containsAll(ready.magic().cooldowns().keySet()));
         assertTrue(ready.magic().cooldowns().values().stream().allMatch(c -> c > 0 && c <= 5));
         for (Effect effect : ready.magic().effects()) {
-            assertEquals(ready.halfTurn() + 1, effect.expiresAt());
-            assertEquals(ready.board().activeColor().opponent(), effect.owner());
-            switch (effect.target()) {
-                case Effect.CellTarget cell -> assertFalse(pieces.containsKey(cell.square()));
-                case Effect.PieceTarget target -> {
-                    var piece = pieces.get(ready.squareOf(target.id()).orElseThrow());
-                    assertNotEquals(Type.KING, piece.type());
-                    assertEquals(effect.kind() == Effect.Kind.SHIELD ? effect.owner() : effect.owner().opponent(), piece.color());
+            long remaining = effect.expiresAt() - ready.halfTurn();
+            switch (effect.kind()) {
+                case SHIELD -> assertTrue(remaining >= 1 && remaining <= 3);
+                case FREEZE -> {
+                    assertEquals(1, remaining);
+                    assertEquals(ready.board().activeColor().opponent(), effect.owner());
                 }
+                case STUN -> assertTrue(remaining >= 1 && remaining <= 2);
+                case STONE_WALL -> fail("A game must never create terrain");
             }
+            var target = assertInstanceOf(Effect.PieceTarget.class, effect.target());
+            var piece = pieces.get(ready.squareOf(target.id()).orElseThrow());
+            if (effect.kind() != Effect.Kind.STUN) {
+                assertNotEquals(Type.KING, piece.type());
+            }
+            assertEquals(effect.kind() == Effect.Kind.SHIELD ? effect.owner() : effect.owner().opponent(), piece.color());
         }
         var active = ready.board().activeColor();
         var king = AttackDetector.kingSquare(pieces, active);
@@ -167,7 +174,7 @@ class RandomMagicGameTest {
         assertEquals(before.readyPosition().halfTurn() + 1, after.readyPosition().halfTurn());
         assertEquals(incoming, after.position().activeColor());
         assertEquals(before.mana(outgoing) - cast.map(a -> a.ability().manaCost()).orElse(0), after.mana(outgoing));
-        assertEquals(Math.min(Mana.MAXIMUM, before.mana(incoming) + 1), after.mana(incoming));
+        assertEquals(Math.min(Mana.MAXIMUM, before.mana(incoming) + (before.readyPosition().halfTurn() == 0 ? 0 : 1)), after.mana(incoming));
         var pieces = after.position().pieces();
         var king = AttackDetector.kingSquare(pieces, outgoing);
         assertFalse(AttackDetector.isAttacked(pieces, king, incoming, after.readyPosition().magic().walls()));
@@ -184,9 +191,13 @@ class RandomMagicGameTest {
                 expected.put(id, turns);
             }
         }
+        if (record.movement().flatMap(Move::promotion).isPresent()) {
+            PieceId pawn = prior.pieceIdAt(record.origin()).orElseThrow();
+            expected.merge(pawn, 1, Math::max);
+        }
         assertEquals(expected, after.readyPosition().magic().cooldowns());
         assertEquals(before.position().pieces().size() - (record.capture().isPresent() ? 1 : 0), pieces.size());
-        int quiet = record.capture().isPresent() || record.piece().type() == Type.PAWN
+        int quiet = record.capture().isPresent() || (record.movement().isPresent() && record.piece().type() == Type.PAWN)
                 ? 0 : before.position().quietHalfTurns() + 1;
         assertEquals(quiet, after.position().quietHalfTurns());
         assertEquals(before.magicRepetitions().values().stream().mapToInt(Integer::intValue).sum() + 1,

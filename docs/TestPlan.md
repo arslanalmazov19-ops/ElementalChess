@@ -1,87 +1,140 @@
-# Software Test Plan — Elemental Chess
+# Software Test Plan — ElementalChess
 
-**Version:** 0.1 — proposed  
-**Date:** 2026-12-09  
-**Basis:** [SRS v2.0](SRS_v2.md), [SDD](SDD.md)  
-**Status:** planned only; no implementation or executed test evidence.
+- **Basis** — [SRS v3.2](SRS_v3.2.md), [SRS Capstone](SRS_v4.1_Capstone.md), [Navigation patch](SRS_v4.2_Capstone.md), [SDD](SDD.md)
+- **Baseline** — Approved v3.2 gameplay with automated evidence and a partially completed manual checklist
 
-## 1. Objectives and scope
+## 1. Automated verification
 
-Verify the mandatory local two-player release, including all six abilities, special chess moves, effect timing, atomicity, settings, navigation, offline operation, Windows compatibility and response time. Future AI, persistence and audiovisual tests apply only to explicitly approved later releases. SRS acceptance criteria are normative; this plan allocates them to suites without changing expected results.
+Run from the repository root using JDK 25. Section 2 preserves the earlier JDK 21 baseline. Current delivery evidence is in the [M4 checklist](CAPSTONE_M4_CHECKLIST.md).
 
-## 2. Test levels and environment
+```powershell
+.\mvnw.cmd --version
+.\mvnw.cmd clean verify
+git diff --check
+jdeps --multi-release 25 -summary elementalchess-engine/target/elementalchess-engine-1.0.1.jar
+```
 
-| Suite | Approach | Environment |
-|---|---|---|
-| E — Engine | JUnit deterministic unit/integration tests; parameterized geometry, resource, transition, repetition and outcome fixtures | Java 21; engine Maven module alone; no JavaFX or display |
-| U — Application | JavaFX integration and manual interaction checks, including dialogs and rendering | JavaFX 21 application build, Windows 10/11 |
-| W — System | Installed offline gameplay and UI performance protocol | Both Windows 10/11, proposed reference hardware, 1280×720 at 100% scaling |
-| I — Inspection | Dependency/import review, requirements/UI text review and scope checks | Source, build configuration and release artifacts |
-| F — Future | Conditional integration/regression suites | Applicable approved feature release only |
+Expected engine dependency summary is `java.base`. Launch the JavaFX module after `mvnw.cmd -DskipTests install` installs the verified reactor artifacts.
 
-Reference hardware (provisional): x64 dual-core 2.0 GHz or equivalent, 4 GB RAM, 500 MB free storage excluding development tools; mouse and documented Java/JavaFX runtime or bundled equivalents. Record actual CPU, RAM, OS build, display scaling, runtime versions and app build. Neither minimum hardware nor compatibility is verified yet. Do not use container results as Windows acceptance evidence.
+| Coverage | Main automated evidence |
+| --- | --- |
+| Classic movement, attack geometry, check, castling, en passant and promotion | `OrdinaryMoveTest`, `OutcomeTest`, `PerftTest`, `InitialPositionTest` |
+| Initial 2/2 mana, first-turn suppression, cap, costs and cooldown | `ManaAbilityTest`, `TurnBoundaryTest`, `MagicAuditTest`, `MagicLifecycleTest` |
+| Spell geometry, resources, safe landings and interaction | `FireDashTest`, `SelfThawTest`, `DoubleJumpTest`, `TeleportationTest`, `PiercingStrikeTest`, `IceFreezeTest`, `RoyalShieldTest` |
+| Shield consumption, rebounds, Stun, timing and king safety | `RoyalShieldTest`, `StunRulesTest`, `EffectInteractionTest`, `MagicPairIntegrationTest` |
+| Repetition and draw claims | `MagicModeTest`, `MagicRepetitionTest`, `DrawClaimTest`, `OutcomeTest` |
+| Agreement, allowance reset and termination | `DrawAgreementTest`, `ResignationTest`, `FxMagicSmoke` |
+| Selection, cancellation, history, material, effect badges and annotations | `GameSessionTest`, `MagicGameSessionTest`, `MagicHistoryTest`, `MaterialSummaryTest`, `BoardMagicTest`, `BoardAnnotationsTest`, `FxMagicSmoke` |
+| Acceptance of generated actions against the public API | `RandomMagicGameTest` |
+| Local account, lockout, salts, session closure and authenticated encryption | `LocalAccountsTest` |
+| Archive CRUD, filters, JOIN, statistics, move records, FK and rollback | `GameArchiveTest` |
+| Complete backups, Unicode paths, rejection, session invalidation and restart | `ProfileBackupTest` |
+| Desktop navigation, themes, both languages and restore workflow | `FxDesignSmoke`, `FxCapstoneSmoke` |
 
-## 3. Fixture and evidence conventions
+Rejected actions should preserve the original snapshot, including position, resources, effects, history and repetitions. Validate both a legal result and invalid attempts where the geometry or eligibility differs. Include ordinary and magical versions of affected special moves. The standalone JavaFX smoke harness supplements the headless application suite and is outside its JUnit count.
 
-Use explicit position builders with valid kings, piece identities, turn, mana, cooldown, effects, rights, EP and quiet counter. Where tests need repetition history, initialize it explicitly or generate a legal sequence. Distinguish reachable game states from synthetic model-invariant fixtures. Each rejection compares the complete immutable state before/after, including board, active player, both mana, cooldowns, effects, castling and EP rights, counters, repetition, history and outcome. UI selection cancellation also compares pending selection where FR-19 requires it. Assert resource charges and history increments exactly once for accepted actions. No test relies on random move generation without a reproducible seed.
+### Windows package verification
 
-Naming convention: `AT-xx` identifies the SRS case; individual JUnit/manual subcases use `AT-xx-a`, `AT-xx-b`, etc. Record fixture, steps, expected result, actual result, build/environment, status, evidence link and defect ID. All listed cases start Not Run.
+The 2026-12-22 release build passed 457 JUnit tests on Java 25.0.4.1. The three desktop smoke programs passed. The actual Windows EXE installed into a disposable directory and created both shortcuts. Two launches with external Java removed from PATH loaded the account FXML and the SQLite profile with the bundled Java runtime. Uninstall removed the test executable and retained its database. Interactive account entry was exercised through the desktop smoke on the same JavaFX app. A separate Windows machine or user account with no Java installation remains to be checked.
 
-## 4. Acceptance execution matrix
+### Navigation patch desktop regression
 
-| SRS case | Requirements | Suite | Planned verification |
-|---|---|---|---|
-| AT-01 | FR-01, FR-02, FR-05 | E/U | All menu controls, standard setup, White 6 / Black 5 mana, zero cooldowns, rights; alternating humans and idle exit. |
-| AT-02 | FR-03, FR-04 | E/U | Legal destination sets; ordinary movement, pawn variants, castling restrictions, en passant, four promotion choices, permanent rights loss; illegal and king captures rejected. |
-| AT-03 | FR-06, FR-07, FR-08 | E | Parameterize six abilities against exact SRS geometry, target restrictions, costs and cooldowns; shield/freeze exclude kings, no teleport/dash capture, wall adjacency, freeze line, double jump capture only second. |
-| AT-04 | FR-07, NFR-03 | E | Initial and incoming regeneration, cap 10, exact payment once; each ability with cost minus one and otherwise valid target; cancellation unchanged. |
-| AT-05 | FR-08, FR-06 | E | For every cooldown N, blocked next N owner turns and available on N+1; no casting-turn decrement; independent pieces, ordinary move still possible if unfrozen. |
-| AT-06 | FR-09, FR-04, FR-06 | E | Self-check, adjacent kings, castle transit/destination, both knight-jump checkpoints; ability-only legal escape avoids mate; no escape yields mate. |
-| AT-07 | FR-06, FR-09, FR-07, FR-08, NFR-03 | E | Simultaneous effect expiry, caster capture survival, captured-target effect cleanup, cooldown/regen order; pre- and post-expiry unsafe actions roll back, safe alternative commits. |
-| AT-08 | FR-09, FR-18, FR-11 | E/U | Mate, stalemate, bare kings, fivefold, 150 quiet half-turns; mate/stalemate priority; nonterminal check plus draw threshold draws; no actions after termination. |
-| AT-09 | FR-10, NFR-06 | U | Display both mana, turn, ability/cooldown, effects, check/outcome; textual unavailable reason, status/effects discernible without color alone. |
-| AT-10 | FR-11, FR-02, NFR-03 | E/U | Cancel restart/resign with unchanged state; restart resets full initial state; confirmed resignation awards opponent victory. |
-| AT-11 | NFR-03, FR-04, FR-06 | E/U | Complete snapshot equality for wrong turn, invalid moves/targets/captures/promotion, self-check and cancelled multistage actions. |
-| AT-12 | NFR-01, NFR-02, NFR-04, NFR-08 | W | Both Windows versions; full offline game and all MVP controls, layout at 1280×720, performance protocol in section 5. |
-| AT-13 | FR-15 | U/I | Rules screen covers all ordinary/variant mechanics, numeric costs, sequence and outcome conditions against SRS. |
-| AT-14 | FR-06, FR-04, NFR-03 | E | Shield blocks ordinary, Double Jump and EP capture; freeze allowed, expiry restores capture; verify identity/effect preservation in model fixtures (see SDD review note). |
-| AT-15 | FR-04, FR-06, FR-09 | E | Frozen piece cannot move/cast/castle but still attacks; capture allowed unless shielded; frozen rook castle rejected, thawed and shielded rook allowed when otherwise legal. |
-| AT-16 | FR-04, FR-06, FR-09 | E | Walls block sliders, attacks, freeze paths, pawn/dash, castling; knights jump but cannot land; teleport crosses but cannot land; duplicate/occupied wall rejected and expiry restores path. |
-| AT-17 | FR-04, FR-06, FR-08 | E | Dash from noninitial rank, blocked/offboard path; nonstandard EP immediate only, shield restriction, no EP after promotion; normal promotion inherits decremented cooldown, dash promotion retains 3; new ability and identity/effects. |
-| AT-18 | FR-06, FR-09, NFR-03 | E/U | Double Jump: origin return, blocked first landing, invalid final capture, unsafe intermediate/final rejected; valid distinct second capture; cancellation no partial commit. |
-| AT-19 | FR-18, FR-12 | E | Initial and committed repetitions; fivefold and differences by mana/cooldown/effects/rights/effective EP; interchangeable IDs equivalent; quiet counter all pawn/capture and nonpawn noncapture cases; rejected actions do not count. |
-| AT-20 | FR-12 | E/U | History order, actor, coordinates, ability, capture, promotion; no record on rejection/cancellation. |
-| AT-21 | NFR-05 | E/I | Engine compiles/tests without JavaFX/display; inspect dependency tree and controller imports/logic; initialize, enumerate and commit independently. |
-| AT-22 | FR-03, FR-16 | U | Highlight defaults on; toggle ordinary/ability markers immediately; validation/effects/selection unaffected; preference retained across games in session. |
-| AT-23 | FR-19, FR-01, NFR-03 | U | Confirm menu return, replacement and close during live game; cancellation/dialog close preserves state and pending selection; confirmed operations work; terminal exit no unfinished warning. |
-| AT-24 | FR-13 | F | AI uses engine legal set in ordinary, ability, check, low mana, freeze and terminal fixtures; one action per turn, same rule transitions. |
-| AT-25 | FR-14, NFR-07 | F | Save/restore full ready-state snapshot and legal set; terminal save if supported; malformed/truncated/unsupported/inconsistent data rejected with readable error, no crash or state replacement; offline. |
-| AT-26 | FR-16, FR-17 | F | Audio volume/mute if included; animation if included; committed actions only, no change to engine outcome or essential control usability. |
-| AT-27 | FR-06, FR-09 | E | Duplicate shield/freeze rejection, no refresh; coexistence, frozen/shielded restrictions, shield not king-check escape by itself, legal wall escape at both checkpoints. |
-| AT-28 | FR-01, FR-05, FR-13, FR-14, FR-17 | U/I/F | Local mode complete without future features; deferred controls absent or clearly disabled; later scope checked only when approved. |
+After the clean build on Windows, run the three desktop harnesses with Java 25. They use disposable preferences and profiles. Adjust the Maven local repository path if needed.
 
-## 5. Performance and compatibility procedure (AT-12)
+```powershell
+$repo = Join-Path $env:USERPROFILE '.m2/repository'
+$fx = (@('base', 'graphics', 'controls', 'fxml') | ForEach-Object {
+    Join-Path $repo "org/openjfx/javafx-$_/25.0.5/javafx-$_-25.0.5-win.jar"
+}) -join ';'
+$sqlite = Join-Path $repo 'org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0.jar'
+$classes = "elementalchess-app/target/classes;elementalchess-engine/target/classes;elementalchess-app/target/test-classes;$sqlite"
+foreach ($test in @('FxDesignSmoke', 'FxCapstoneSmoke', 'FxMagicSmoke')) {
+    java --enable-native-access=javafx.graphics,ALL-UNNAMED --module-path $fx --add-modules javafx.controls,javafx.fxml -cp $classes "com.elementalchess.app.$test" "target/navigation-$test" --quick
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+```
 
-1. Use each target Windows version on proposed minimum or demonstrably equivalent hardware. Record environment and build. Run on AC power, offline, no competing intensive jobs, audio/animation off if present.
-2. Launch installed build offline. Check all MVP controls and complete a local game. At 1280×720 and 100% scaling inspect board, status and essential controls for clipping/overlap that prevents interaction.
-3. Perform 20 unmeasured warm-up interactions. Measure at least 100 action attempts and 100 highlight requests across opening, dense middlegame, effect-heavy, check and near-terminal positions (at least 20 of each request type per category). Include ordinary moves, abilities, invalid actions and promotion confirmation.
-4. Measure input dispatch to visible update/error/highlights using monotonic timestamps and UI pulse observation; exclude user deliberation and target-choice wait. Report count, maximum, p95 and any failures separately for action and highlight response. Every sample must be ≤200 ms.
-5. Repeat on both Windows versions. If reference environment is unavailable, mark evidence provisional; NFR-01/NFR-08 remain unverified. AI timing is outside this local action target.
+| Harness | Navigation patch checks |
+| --- | --- |
+| `FxDesignSmoke` | Direct mode entry, full menu labels, keyboard account popup, six theme cards visible together, saved language and theme, geometry during confirmation and result, 826×630, 1280×720, 1600×900 and maximized scenes. |
+| `FxCapstoneSmoke` | First-run setup, generic login error, account logout, protected navigation denial, archive CRUD/filter/report, Data tab backup, cancelled picker and confirmation, rejected invalid restore, successful restore and re-login. |
+| `FxMagicSmoke` | Both game modes, board bounds, castling, en passant, promotions, draw flows, spells, effects and animations. |
 
-## 6. Engine isolation procedure (AT-21)
+`FxCapstoneSmoke` controls the picker result through the existing test seam. The production branch uses a native FileChooser. Manual checks of the native chooser, additional Windows scaling settings, and an independent Windows installation without Java are listed in the [delivery checklist](CAPSTONE_M4_CHECKLIST.md).
 
-After implementation, run `mvn -pl elementalchess-engine test` using Java 21 in a headless environment with no JavaFX installed as a dependency. Inspect `mvn -pl elementalchess-engine dependency:tree` and engine imports for absence of JavaFX. Inspect controllers for duplicated rule logic. Verify standard initialization, legal-action generation and committed transitions through engine API alone. Maven downloads during build are allowed; this does not replace installed offline acceptance.
+The Java 25.0.4.1 clean build on 2026-12-23 passed 457 JUnit tests (376 engine and 81 desktop application). Perft and the 100-game seed suite passed. All three JavaFX smoke harnesses passed. The maximized client area was 1280×729 on the test display. `jdeps` reported only `java.base` and the engine sources and approved visual assets matched the original Capstone tag.
 
-## 7. Entry, exit and defect management
+The verified v1.0.1 EXE upgraded a disposable v1.0.0 installation and kept its SQLite database byte-for-byte during MSI setup. The v1.0.1 libraries signed in to the existing test account and decrypted both stored archive fields. The Start and Desktop shortcuts were present. The installed launcher loaded the sign-in screen twice with external Java removed from PATH, and uninstall left the test database in place.
 
-Entry: candidate SRS/SDD approved or open decisions explicitly recorded, implementation available, deterministic fixtures and release build prepared, environment documented. Exit: AT-01–23, AT-27 and MVP portions of AT-28 pass on applicable levels; all mandatory requirements have evidence; no unresolved mandatory requirement. Future releases additionally pass conditional tests and affected regressions. Blocked or unexecuted tests are not passes. Defects record ID, affected requirement/test, severity, reproduction, expected/actual result, build and resolution. Changes to baseline requirements follow review rather than silently relaxing test expectations.
+### Final submission sign-off
 
-## 8. Traceability and reporting
+On 2026-12-23 the complete wrapper build and all three JavaFX scenarios above passed again at the approved v1.0.1 source. The local Maven install succeeded, and `mvnw.cmd -pl elementalchess-app javafx:run` opened the application and created the four tables in a disposable profile. The owner confirmed successful installation and startup of the approved v1.0.1 on their computer. The independent clean Windows run and the interactive native file chooser remain open. Both published installer checksums and both release tags were verified. See the [final requirements audit](CAPSTONE_M4_CHECKLIST.md).
 
-The acceptance matrix above preserves all 19 FR and 8 NFR identifiers. It maps 28 SRS cases; three future-only cases (AT-24–26) are excluded from MVP and AT-28 is scope-sensitive. FR-16 is mandatory for highlighting and conditional for audio. Use the authoritative SRS section 8.1 for inverse traceability. No automated or manual test results are claimed at this stage.
+## 2. Recorded v3.2 baseline
 
-| Test/subcase | Build / OS | Fixture / steps | Expected | Actual | Status | Evidence / defect |
-|---|---|---|---|---|---|---|
-| Example placeholder | TBD | TBD | Per SRS | Not observed | Not Run | TBD |
+The stabilization run on 2026-12-13 reproduced the full JUnit, Perft, simulation and dependency baseline below.
 
-Open issues: OD-01–06 remain pending. In particular, effect-following model fixtures must be distinguished from normally reachable games, and benchmark results must not be fabricated or inferred from static analysis.
+- **409 passing JUnit tests** with zero failures, errors and skips. The engine contributed **368** and the application **41**.
+- The random simulation validated **813,040** generated actions via the public submission API in **100** games across **23,452 half-turns**. It produced **42 checkmates, 5 stalemates and 5 bare-kings draws**. **48** games reached the 300-half-turn simulation limit. The seed range is `20261210` through `20261309`.
+- `jdeps` reported `java.base` only for the engine JAR. `git diff --check` passed.
+- The JavaFX smoke run opened the actual FXML scene. It exercised all six elemental identities, move drag, cancellation, promotion, resize and restart during animation, shield interaction and duration, material, classic claims, automatic magical repetition and mutual agreement. The draw card was checked for unchanged board size and position. In the recorded run, the 425 ms Piercing Strike timeline took about 436 ms and input became available about 469 ms after dispatch. These are observations from one run.
+
+### Classical Perft
+
+| Position | Depth 1 | Depth 2 | Depth 3 | Depth 4 | Depth 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Starting position | 20 | 400 | 8,902 | 197,281 | 4,865,609 |
+| Kiwipete | 48 | 2,039 | 97,862 | 4,085,603 | — |
+
+### Reproduce the JavaFX smoke run on Windows
+
+Use an interactive desktop and run this after `mvn clean verify`. The command uses the installed JavaFX dependencies from the standard Maven local repository. Adapt the repository path if Maven is configured to use another location.
+
+```powershell
+$fxRoot = Join-Path $env:USERPROFILE '.m2\repository\org\openjfx'
+$fxPath = (@('base', 'graphics', 'controls', 'fxml') | ForEach-Object {
+    Join-Path $fxRoot "javafx-$_\21.0.8\javafx-$_-21.0.8-win.jar"
+}) -join ';'
+$classes = 'elementalchess-app\target\elementalchess-app-0.1.0-SNAPSHOT.jar;elementalchess-engine\target\elementalchess-engine-0.1.0-SNAPSHOT.jar;elementalchess-app\target\test-classes'
+java --module-path $fxPath --add-modules javafx.controls,javafx.fxml --class-path $classes com.elementalchess.app.FxMagicSmoke elementalchess-app/target/smoke-v3.2 --quick
+```
+
+Inspect the output and screenshots under the chosen target directory. The harness captures animation frames separately from timing measurements.
+
+## 3. Manual verification record
+
+The supplied manual gameplay checklist has **9 of 13 items confirmed**. The four remaining checks passed automated coverage and are still pending manual verification.
+
+| Pending manual check | Procedure and expected result |
+| --- | --- |
+| Draw-offer panel usability | Offer a draw, complete the sender's move and inspect the recipient's view. The lower side-panel card should be visible and readable with the board in the same position and at the same size. |
+| Draw acceptance and rejection | In separate games, accept, explicitly decline and decline by making a legal move. Acceptance should show **Draw — Mutual Agreement** and ½–½. The other two cases should continue play with the card dismissed. |
+| Two-offer anti-spam limit | Have the same side send two offers that the recipient declines. The sender's next offer should be disabled with a visible reason. The opponent's allowance should be unaffected. |
+| Recovery after an opponent's offer | With one side exhausted, have the opponent send a valid offer. After the opponent moves, decline the offer and verify that the previously exhausted side can propose again with two available offers. |
+
+Automated checks and this supplied manual checklist are separate evidence. Cross-platform and hardware coverage beyond the recorded Windows 11 environment are outside this baseline. Deferred feature acceptance criteria belong to the [backlog](balance-backlog.md).
+
+## 4. v4.0 interface and promotion regression
+
+The clean sprite baseline at `5dee89d` passed 429 JUnit tests on Microsoft JDK 21.0.13.1. Re-run `mvn clean verify` from the root for the v4.0 engine and application suites. `PromotionCooldownTest` covers both colors, all four promotion results, ordinary and capture promotions, inherited cooldowns, ordinary moves during cooldown, capture cleanup, and the repetition key. The Fire Dash and Self Thaw suites cover the cast paths. The seeded simulation independently computes each expected cooldown, including the promotion minimum.
+
+Using the Windows module path and JAR classpath above, run both desktop harnesses:
+
+```powershell
+java --module-path $fxPath --add-modules javafx.controls,javafx.fxml --class-path $classes com.elementalchess.app.FxMagicSmoke elementalchess-app/target/v4-visual/magic
+java --module-path $fxPath --add-modules javafx.controls,javafx.fxml --class-path $classes com.elementalchess.app.FxDesignSmoke elementalchess-app/target/v4-visual/interface
+```
+
+`FxMagicSmoke` exercises the real playing FXML, gameplay actions, exact fixed-window board bounds around offers and results, cancellation, and animations. Omitting `--quick` runs the 1280×720 frame-latency benchmark after the functional smoke run. `FxDesignSmoke` exercises menu entry, both languages, preference persistence and discard, six themes, the legal-dot presentation, result navigation, and multiple window sizes. Its settings store is disposable.
+
+The smoke tests synthesize JavaFX interaction events and take snapshots of the active scenes. Manual accessibility, physical input, additional OS scaling, and platforms other than the tested Windows desktop remain separate acceptance work.
+
+### Recorded v4.0 results
+
+- On Windows 11 with Microsoft JDK 21.0.13.1, the clean baseline passed 429 tests and the clean v4 build passed 446 (376 engine and 70 application) with zero failures, errors, or skips. All ten Perft tests passed, including starting depth 5 and Kiwipete depth 4 as listed above.
+- The seeded v4 simulator completed 100 games, checked 23,723 half-turns, and accepted 824,835 generated actions. `jdeps` reports only `java.base` for the engine.
+- All 44 packaged assets match the design handoff byte for byte, including the 12 transparent 256×256 figures and the font license. The application archive includes no design references, preview GIFs, or ZIP files.
+- Both JavaFX harnesses passed with the packaged JARs. The 826×630 draw-request regression compares exact board bounds. The desktop run also checks confirmation geometry in the theme and viewport variations, and records screenshots of both sides' promotion chooser and all four transformation types.
+- In the 1280×720 JavaFX benchmark, the p95 event-to-frame delay for actions across five scenarios was 17.94–28.47 ms for v4 and 22.25–34.13 ms for the sprite baseline. Each scenario used 20 measured samples. The first Fire Dash in the v4 smoke run unlocked input at 646.9 ms after dispatch, with a measured animation of 301.6 ms. Timing results are observations from these runs, with no controlled desktop load.
+- The verified module JARs were installed locally, and `mvn -pl elementalchess-app javafx:run` opened the application window. Local logs are under `target/v4-validation`, and screenshots are under `elementalchess-app/target/v4-visual`.
+- After the final promotion button color change, the 70 application tests passed again, and native desktop captures confirmed the open chooser at both ends of the board.

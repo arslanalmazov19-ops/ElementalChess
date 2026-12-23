@@ -1,35 +1,40 @@
 @startuml
+title ElementalChess v3.2 — Local player use cases
 left to right direction
-actor "Local player\n(White or Black)" as Player
-rectangle "Elemental Chess - MVP" {
-  usecase "Start new game" as New
-  usecase "Play ordinary move" as Move
-  usecase "Cast ability" as Cast
-  usecase "Validate and commit action" as Validate
+
+actor "Local player\nWhite or Black" as Player
+rectangle "ElementalChess v3.2" {
+  usecase "Start or replace a game" as New
+  usecase "Choose Classic or Elemental" as Mode
+  usecase "Play an ordinary move\nclick or drag" as Move
+  usecase "Cast an elemental ability" as Cast
   usecase "Choose promotion" as Promote
-  usecase "View board, status\nand history" as View
-  usecase "Read rules" as Rules
-  usecase "Change highlighting" as Settings
-  usecase "Restart game" as Restart
+  usecase "Choose follow-up or stay" as FollowUp
+  usecase "View side, resources, history,\nmaterial and effects" as View
+  usecase "Toggle legal-move highlighting\nor annotate the board" as Mark
+  usecase "Offer a mutual draw" as Offer
+  usecase "Accept or decline a draw offer" as Answer
+  usecase "Claim Classic threefold draw\ncurrent position or intended move" as Claim
   usecase "Resign" as Resign
-  usecase "Return to menu / exit" as Exit
-  usecase "Confirm live-game\ndiscard or resignation" as Confirm
+  usecase "Confirm resignation,\nreplacement or exit as applicable" as Confirm
+  usecase "Close game window" as Close
 }
+
 Player --> New
 Player --> Move
 Player --> Cast
 Player --> View
-Player --> Rules
-Player --> Settings
-Player --> Restart
+Player --> Mark
+Player --> Offer
+Player --> Answer
+Player --> Claim
 Player --> Resign
-Player --> Exit
-Move ..> Validate : <<include>>
-Cast ..> Validate : <<include>>
-Promote ..> Move : <<extend>>\n[pawn reaches final rank]
-Promote ..> Cast : <<extend>>\n[Fire Dash reaches final rank]
-Confirm ..> New : <<extend>>\n[live game replaced]
-Confirm ..> Restart : <<extend>>\n[live game]
-Confirm ..> Exit : <<extend>>\n[live game]
+Player --> Close
+New ..> Mode : <<include>>
+Promote ..> Move : <<extend>>\n[final rank]
+Promote ..> Cast : <<extend>>\n[pawn cast reaches final rank]
+FollowUp ..> Cast : <<extend>>\n[Double Jump, normal Ice Freeze or Self Thaw]
+Confirm ..> New : <<extend>>\n[unfinished game with moves]
 Resign ..> Confirm : <<include>>
+Confirm ..> Close : <<extend>>\n[unfinished game with moves]
 @enduml

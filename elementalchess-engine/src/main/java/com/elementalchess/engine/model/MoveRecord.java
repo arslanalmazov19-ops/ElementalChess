@@ -2,11 +2,32 @@ package com.elementalchess.engine.model;
 
 import com.elementalchess.engine.model.Position.Square;
 
+import java.util.List;
 import java.util.Optional;
 
 public record MoveRecord(Square origin, Optional<Move> movement, Piece piece, Optional<Capture> capture,
                          Optional<CastlingRight> castling, Optional<PieceId> pieceId,
-                         Optional<AbilityAction> abilityAction) {
+                         Optional<AbilityAction> abilityAction, Optional<Impact> impact, List<Square> expiredShields) {
+    public MoveRecord {
+        expiredShields = List.copyOf(expiredShields);
+    }
+
+    public MoveRecord(Square origin, Optional<Move> movement, Piece piece, Optional<Capture> capture,
+                      Optional<CastlingRight> castling, Optional<PieceId> pieceId,
+                      Optional<AbilityAction> abilityAction, Optional<Impact> impact) {
+        this(origin, movement, piece, capture, castling, pieceId, abilityAction, impact, List.of());
+    }
+
+    public MoveRecord withExpiredShields(List<Square> squares) {
+        return squares.isEmpty() ? this : new MoveRecord(origin, movement, piece, capture, castling, pieceId,
+                abilityAction, impact, squares);
+    }
+    public MoveRecord(Square origin, Optional<Move> movement, Piece piece, Optional<Capture> capture,
+                      Optional<CastlingRight> castling, Optional<PieceId> pieceId,
+                      Optional<AbilityAction> abilityAction) {
+        this(origin, movement, piece, capture, castling, pieceId, abilityAction, Optional.empty());
+    }
+
     public MoveRecord(Move move, Piece piece, Optional<Capture> capture, Optional<CastlingRight> castling,
                       Optional<PieceId> pieceId, Optional<AbilityAction> abilityAction) {
         this(move.from(), Optional.of(move), piece, capture, castling, pieceId, abilityAction);
@@ -32,7 +53,12 @@ public record MoveRecord(Square origin, Optional<Move> movement, Piece piece, Op
     }
 
     public Action action() {
-        return abilityAction.isPresent() ? abilityAction.orElseThrow() : move();
+        return abilityAction.<Action>map(cast -> cast)
+                .orElseGet(() -> impact.flatMap(Impact::attemptedMove).orElseGet(this::move));
+    }
+
+    public record Impact(Kind kind, Square shieldSquare, Optional<Move> attemptedMove) {
+        public enum Kind { COLLISION, SHIELD_BROKEN }
     }
 
     public record Capture(Square square, Piece piece, Optional<PieceId> pieceId) {

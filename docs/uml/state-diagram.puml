@@ -1,40 +1,49 @@
 @startuml
-[*] --> Menu
-Menu --> Ready : New Game / newGame()
-Menu --> Rules : Rules
-Rules --> Menu : Back
-Menu --> Settings : Settings
-Settings --> Menu : Back
-Menu --> [*] : Exit
-state "Live game" as Live {
+title ElementalChess v3.2 — Session and offer lifecycle
+[*] --> Session : application opens Classic Chess
+state "Game session" as Session {
   [*] --> Ready
-  Ready --> Selected : select active piece
-  Selected --> Ready : cancel selection
-  Selected --> Selected : choose another piece / mode
-  Selected --> JumpTarget : choose first Double Jump landing
-  JumpTarget --> Selected : cancel first landing
+  Ready --> Selected : choose active piece
+  Selected --> Selected : choose another piece
+  Selected --> Casting : Cast Ability or Q
+  Casting --> FollowUp : first landing or normal Ice target
+  Casting --> Submit : complete direct cast or shield break
+  Casting --> Submit : stay for Self Thaw
   Selected --> Promotion : destination requires promotion
-  Promotion --> Selected : cancel promotion
-  Selected --> Submit : complete action without promotion
-  JumpTarget --> Submit : complete second landing
-  Promotion --> Submit : choose promotion type
-  Submit --> Ready : accepted / ongoing
-  Submit --> Selected : rejected / show reason
+  Casting --> Promotion : cast requires promotion
+  FollowUp --> Submit : second landing, bishop move or stay
+  Promotion --> Submit : choose piece type
+  Casting --> Selected : Escape
+  FollowUp --> Selected : Escape
+  Promotion --> Selected : cancel
+  Selected --> Submit : complete ordinary move
+  Submit --> Selected : rejected
+  Submit --> Present : accepted and ongoing
+  Submit --> Finished : accepted and terminal
+  Present --> Ready : main animation ends
+  Ready --> Finished : resignation, draw claim or agreement accepted
+  Selected --> Finished : resignation, draw claim or agreement accepted
+  Casting --> Finished : resignation or agreement accepted
+  FollowUp --> Finished : resignation or agreement accepted
+  Finished --> Ready : New Game selects mode
 }
-Submit --> Finished : accepted / terminal
-Live --> Confirm : request restart, resign, replacement, menu or close
-Confirm --> Live[H*] : cancel / restore pending selection
-Confirm --> Ready : confirm restart or replacement / newGame()
-Confirm --> Finished : confirm resignation / resign()
-Confirm --> Menu : confirm menu return
-Confirm --> [*] : confirm close
-Finished --> Ready : New Game / Restart
-Finished --> Menu : Back
-Finished --> [*] : Close
-note right of Confirm
-Dialog remembers requested operation.
-No mutation on cancellation.
-History means UI selection history,
-not committed move history.
+Session --> [*] : close with confirmation when required
+
+state "Draw negotiation" as Negotiation {
+  [*] --> None
+  None --> Waiting : active side offers with allowance
+  Waiting --> Offered : sender commits action and game continues
+  Offered --> None : recipient explicitly declines
+  Offered --> None : recipient commits action
+  Offered --> Agreement : recipient accepts
+  Waiting --> None : game ends or restarts
+  Offered --> None : game ends or restarts
+  Agreement --> None : new game
+}
+note right of Offered
+A decline or recipient action spends one
+of the sender's two offers.
+An opponent's valid offer restores an
+exhausted allowance to two.
 end note
 @enduml

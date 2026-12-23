@@ -1,41 +1,107 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import com.elementalchess.app.view.BoardView?>
+<?import com.elementalchess.app.view.GameLayout?>
+<?import com.elementalchess.app.view.ManaMeter?>
+<?import com.elementalchess.app.view.MaterialDisplay?>
+<?import javafx.scene.canvas.Canvas?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.elementalchess.app.controller.GameController"
-      alignment="TOP_CENTER" styleClass="preview" stylesheets="@elementalchess.css">
-    <HBox alignment="CENTER_LEFT" spacing="16">
-        <VBox styleClass="header" HBox.hgrow="ALWAYS">
-            <Label text="ElementalChess" styleClass="title"/>
-            <Label text="Локальная партия · классические правила" styleClass="subtitle"/>
-        </VBox>
-        <HBox alignment="CENTER_RIGHT" spacing="12">
-            <Label text="Mana" accessibleText="Mana — будущая панель" styleClass="future-panel"/>
-            <Label text="Abilities" accessibleText="Abilities — будущая панель" styleClass="future-panel"/>
-        </HBox>
-    </HBox>
-    <HBox spacing="16" VBox.vgrow="ALWAYS">
-        <BoardView fx:id="board" styleClass="board-panel" HBox.hgrow="ALWAYS"/>
-        <VBox styleClass="game-panel" prefWidth="170" minWidth="150" maxWidth="180">
-            <VBox fx:id="statusPanel" spacing="3" minHeight="-Infinity" styleClass="game-status-panel">
-                <Label fx:id="status" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
-                       styleClass="game-status"/>
-                <Label fx:id="score" managed="false" visible="false" styleClass="game-score"/>
+<StackPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.elementalchess.app.controller.GameController"
+           fx:id="gameRoot" styleClass="game-shell" stylesheets="@v4.css">
+    <GameLayout styleClass="game-layout">
+        <StackPane fx:id="abilityColumn" minHeight="0" visible="false" managed="false">
+            <ScrollPane fx:id="abilityScroll" fitToWidth="true" hbarPolicy="NEVER"
+                        styleClass="ability-scroll" maxHeight="-Infinity">
+                <VBox fx:id="abilityPanel" spacing="8" styleClass="arcane-panel, ability-panel">
+                    <Label fx:id="abilityHint" wrapText="true" minHeight="-Infinity"/>
+                    <VBox fx:id="abilityDetails" spacing="7" visible="false" managed="false">
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Canvas fx:id="abilityGlyph" width="52" height="52" mouseTransparent="true"/>
+                            <VBox>
+                                <Label fx:id="abilityPiece" wrapText="true" styleClass="piece-title"/>
+                                <Label fx:id="elementName" wrapText="true" styleClass="element-name"/>
+                            </VBox>
+                        </HBox>
+                        <Label fx:id="abilityName" wrapText="true" minHeight="-Infinity" styleClass="piece-title"/>
+                        <Label fx:id="abilityDescription" minHeight="-Infinity" wrapText="true"/>
+                        <Label fx:id="abilityResources" minHeight="-Infinity" wrapText="true"/>
+                        <Label fx:id="abilityStatus" minHeight="-Infinity" wrapText="true"/>
+                        <Button fx:id="stayAbility" onAction="#castWithoutMoving" wrapText="true" maxWidth="Infinity"/>
+                        <Button fx:id="castAbility" onAction="#toggleAbility" wrapText="true" maxWidth="Infinity"/>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+        </StackPane>
+        <Pane fx:id="boardColumn" minWidth="0" minHeight="0">
+            <HBox fx:id="blackBar" managed="false" alignment="CENTER_LEFT" spacing="7" styleClass="player-bar">
+                <Label fx:id="blackPlayer" styleClass="player-name"/>
+                <HBox fx:id="blackManaPanel" managed="false" visible="false"><ManaMeter fx:id="blackMana"/></HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <MaterialDisplay fx:id="blackMaterial"/>
+            </HBox>
+            <BoardView fx:id="board" managed="false" minWidth="0" minHeight="0"/>
+            <HBox fx:id="whiteBar" managed="false" alignment="CENTER_LEFT" spacing="7" styleClass="player-bar">
+                <Label fx:id="whitePlayer" styleClass="player-name"/>
+                <HBox fx:id="manaPanel" managed="false" visible="false"><ManaMeter fx:id="whiteMana"/></HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <MaterialDisplay fx:id="materialDisplay"/>
+            </HBox>
+        </Pane>
+        <VBox fx:id="gamePanel" alignment="TOP_CENTER" minHeight="0" spacing="7" styleClass="arcane-panel, game-side">
+            <Label fx:id="historyHeading" styleClass="piece-title" wrapText="true"/>
+            <HBox fx:id="historyColumns" styleClass="history-columns"/>
+            <StackPane alignment="BOTTOM_CENTER" minHeight="0" VBox.vgrow="ALWAYS">
+                <ListView fx:id="history" minHeight="0" styleClass="v4-history">
+                    <placeholder><Label fx:id="historyEmpty" wrapText="true"/></placeholder>
+                </ListView>
+                <VBox fx:id="drawOfferCard" visible="false" maxHeight="-Infinity" spacing="6" styleClass="action-card">
+                    <Label fx:id="drawOfferText" wrapText="true"/>
+                    <HBox spacing="4">
+                        <Button fx:id="acceptDraw" onAction="#acceptDraw" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="declineDraw" onAction="#declineDraw" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                </VBox>
+                <VBox fx:id="confirmationCard" visible="false" maxHeight="-Infinity" spacing="6" styleClass="action-card">
+                    <Label fx:id="confirmationTitle" wrapText="true" styleClass="player-name"/>
+                    <Label fx:id="confirmationText" wrapText="true"/>
+                    <HBox spacing="4">
+                        <Button fx:id="confirmAction" onAction="#confirmAction" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="cancelAction" onAction="#cancelAction" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                </VBox>
+            </StackPane>
+            <VBox fx:id="statusPanel" maxWidth="Infinity" minHeight="54" prefHeight="54" maxHeight="54" alignment="CENTER">
+                <Label fx:id="status" wrapText="true" maxWidth="Infinity" textAlignment="CENTER" alignment="CENTER"/>
             </VBox>
-            <Button text="Новая партия" onAction="#restart" maxWidth="Infinity"/>
-            <Label text="История ходов" styleClass="history-title"/>
-            <ListView fx:id="history" accessibleText="История ходов" minHeight="0" VBox.vgrow="ALWAYS"
-                      styleClass="move-list">
-                <placeholder>
-                    <Label text="Ходов пока нет" styleClass="history-empty"/>
-                </placeholder>
-            </ListView>
+            <Button fx:id="claimDraw" onAction="#claimDraw" wrapText="true" maxWidth="Infinity"/>
+            <HBox spacing="5">
+                <StackPane fx:id="drawOfferControl" minWidth="0" HBox.hgrow="ALWAYS">
+                    <Button fx:id="offerDraw" onAction="#offerDraw" wrapText="true" minWidth="0" maxWidth="Infinity"/>
+                </StackPane>
+                <Button fx:id="resignGame" onAction="#resign" wrapText="true" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            </HBox>
         </VBox>
-    </HBox>
-</VBox>
+    </GameLayout>
+    <StackPane fx:id="resultOverlay" visible="false" managed="false" styleClass="result-overlay">
+        <VBox fx:id="resultCard" spacing="9" maxWidth="370" maxHeight="-Infinity" alignment="CENTER"
+              styleClass="arcane-panel, result-card">
+            <Label fx:id="resultTitle" styleClass="piece-title" wrapText="true" textAlignment="CENTER"/>
+            <Label fx:id="score" styleClass="result-score"/>
+            <Label fx:id="resultReason" wrapText="true" textAlignment="CENTER"/>
+            <Button fx:id="resultArchive" onAction="#archiveMatch" maxWidth="Infinity"/>
+            <Button fx:id="newGame" onAction="#restart" maxWidth="Infinity"/>
+            <Button fx:id="resultMenu" onAction="#goToMenu" maxWidth="Infinity"/>
+            <Button fx:id="resultSettings" onAction="#goToSettings" maxWidth="Infinity"/>
+        </VBox>
+    </StackPane>
+</StackPane>

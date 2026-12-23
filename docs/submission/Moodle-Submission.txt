@@ -1,0 +1,12 @@
+ElementalChess — Capstone M4
+
+ElementalChess is a local Windows application for Classic and Elemental Chess. It includes a protected game archive with search, editing, statistics and backup and restore. The installer includes Java.
+
+GitHub repository: https://github.com/arslanalmazov19-ops/ElementalChess
+Required academic release (v1.0.0): https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.0
+Latest approved release (v1.0.1): https://github.com/arslanalmazov19-ops/ElementalChess/releases/tag/v1.0.1
+Windows installer (v1.0.1): https://github.com/arslanalmazov19-ops/ElementalChess/releases/download/v1.0.1/ElementalChess-1.0.1.exe
+User guide (PDF): https://github.com/arslanalmazov19-ops/ElementalChess/releases/download/v1.0.1/ElementalChess-User-Guide.pdf
+Presentation (PowerPoint): https://github.com/arslanalmazov19-ops/ElementalChess/blob/main/docs/submission/ElementalChess-Capstone.pptx
+AI Use Log: https://github.com/arslanalmazov19-ops/ElementalChess/blob/main/AI_LOG.md
+Voiced screencast: [ADD THE SHAREABLE YOUTUBE OR GOOGLE DRIVE URL AFTER UPLOADING]

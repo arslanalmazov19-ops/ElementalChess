@@ -70,7 +70,7 @@ class PieceIdentityTest {
                 assertEquals(rook, next.history().getLast().capture().orElseThrow().pieceId().orElseThrow());
                 assertTrue(next.readyPosition().squareOf(rook).isEmpty());
                 assertTrue(ENGINE.inspectAbility(next, rook).isEmpty());
-                var request = new AbilityAction(rook, Ability.STONE_WALL, square("b7"));
+                var request = new AbilityAction(rook, Ability.PIERCING_STRIKE, square("b7"));
                 assertEquals(MoveResult.Status.ILLEGAL_MOVE, ENGINE.submit(next, request).status());
             }
         }

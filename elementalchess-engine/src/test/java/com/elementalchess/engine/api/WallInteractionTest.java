@@ -35,7 +35,7 @@ class WallInteractionTest {
     void wallStopsSlidingMovesAndAttacksOnAndBeyondItsSquare(String fen, String rook, String wallCell,
                                                              String blocked, String clear) {
         var before = magicGame(fen);
-        var after = cast(before, wall(before, rook, wallCell));
+        var after = withLegacyWallAfterTurn(before, wallCell);
         var board = after.position();
         var walls = after.readyPosition().magic().walls();
         Square target = move(blocked).to();
@@ -54,7 +54,7 @@ class WallInteractionTest {
         var fen = singleAdvanceAllowed ? "k7/4p3/8/3R4/8/8/8/7K w - - 0 1"
                 : "k7/4p3/3R4/8/8/8/8/7K w - - 0 1";
         var start = magicGame(fen);
-        var state = cast(start, wall(start, rook, wallCell));
+        var state = withLegacyWallAfterTurn(start, wallCell);
         reject(state, move("e7e5"));
         rejectCast(state, new AbilityAction(id(state, "e7"), FIRE_DASH, square("e5")), ILLEGAL_MOVE);
         if (singleAdvanceAllowed) {
@@ -80,7 +80,7 @@ class WallInteractionTest {
     @Test
     void knightsCanJumpOverWallsInOrdinaryMovesAndDoubleJump() {
         var before = magicGame("1n5k/R7/8/8/8/8/8/K7 w - - 0 1");
-        var state = cast(before, wall(before, "a7", "b7"));
+        var state = withLegacyWallAfterTurn(before, "b7");
         play(state, "b8c6");
         cast(state, jump(state, "c6", "e5"));
     }
@@ -88,12 +88,12 @@ class WallInteractionTest {
     @Test
     void knightsCannotLandOnAWallInOrdinaryMovesOrEitherDoubleJumpLanding() {
         var before = magicGame("1n5k/8/8/2R5/8/8/8/K7 w - - 0 1");
-        var firstBlocked = cast(before, wall(before, "c5", "c6"));
+        var firstBlocked = withLegacyWallAfterTurn(before, "c6");
         reject(firstBlocked, move("b8c6"));
         rejectCast(firstBlocked, jump(firstBlocked, "c6", "e5"), ILLEGAL_MOVE);
 
         var another = magicGame("1n5k/8/8/5R2/8/8/8/K7 w - - 0 1");
-        var lastBlocked = cast(another, wall(another, "f5", "e5"));
+        var lastBlocked = withLegacyWallAfterTurn(another, "e5");
         play(lastBlocked, "b8c6");
         rejectCast(lastBlocked, jump(lastBlocked, "c6", "e5"), ILLEGAL_MOVE);
     }

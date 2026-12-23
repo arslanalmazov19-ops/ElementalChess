@@ -1,5 +1,33 @@
 # SRS Change Log — Elemental Chess
 
+## Capstone navigation patch
+
+- [SRS v4.2](SRS_v4.2_Capstone.md) records the direct game actions, compact account menu, three Settings tabs and database actions under Data.
+- v1.0.1 is the approved Capstone application. The [final audit](CAPSTONE_M4_CHECKLIST.md) records verification, the two retained releases and pending course deliverables.
+
+## Capstone M4 academic delivery
+
+- [SRS v4.1 Capstone](SRS_v4.1_Capstone.md) adds required local accounts, an encrypted match archive, SQLite snapshots, larger v4 controls, Java 25 and Windows packaging.
+
+## Implemented v4.0 revision
+
+- Local quick-play menu, bilingual General and Themes settings, six themed boards, game HUD, compact confirmations, result navigation, and destination-based promotion selection. See [SRS v4.0](SRS_v4.0.md).
+- An accepted Elemental promotion establishes a minimum ability cooldown of one after the ordinary turn boundary. A greater effective cooldown is preserved, including the Fire Dash cast cooldown.
+
+## Implemented v3.2 baseline
+
+[SRS v3.2](SRS_v3.2.md) records the implemented desktop game. The entries below describe product changes across the development passes rather than historical Git checkpoints.
+
+| Pass | Product and specification changes |
+| --- | --- |
+| v3.0 | Separate local Classic and Elemental modes, full magical interaction and action history, capped mana at 6, Piercing Strike in place of the Stone Wall ability, shield rebound, Stun and revised Ice Freeze. |
+| v3.1 | Double Jump moved to 4 MP / 4 cooldown. Added Self Thaw, optional bishop movement after Freeze, shield removal on successful casting, automatic magical threefold, classical current-position and prospective threefold claims, and elemental animation refinements. |
+| v3.2 | Both opening turns now start at 2 MP without regeneration. Shields absorb one hit. Added mutual agreement and two-offer allowances with the blocked-side reset, captured-piece rows, material advantage and remaining-duration badges. Improved the clarity of rook phasing. |
+
+The v3.2 design and test plan describe the current game screen and distinguish verified behavior from deferred menu, settings and other future work. See the [test baseline](TestPlan.md) for the 409 passing automated tests and the four manual checks still pending.
+
+## Historical specification revision v1.0 to v2.0
+
 **Transition:** v1.0 (2026-12-08) → v2.0 (2026-12-09)  
 **Status:** Candidate baseline, pending approval  
 **Review reference:** REV-001 (SRS_review.md)

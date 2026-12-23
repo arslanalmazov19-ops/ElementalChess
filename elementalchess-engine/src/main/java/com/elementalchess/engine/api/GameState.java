@@ -22,10 +22,11 @@ public final class GameState {
     private final Outcome outcome;
     private final Optional<Square> checkedKing;
     private final GameMode mode;
+    private final DrawOffers drawOffers;
 
     GameState(Position position, List<MoveRecord> history, Map<RepetitionKey, Integer> repetitions,
               Outcome outcome, Optional<Square> checkedKing) {
-        this(ReadyPosition.start(position), history, repetitions, outcome, checkedKing);
+        this(ReadyPosition.start(position, GameMode.CLASSIC), history, repetitions, outcome, checkedKing);
     }
 
     private GameState(ReadyPosition ready, List<MoveRecord> history, Map<RepetitionKey, Integer> repetitions,
@@ -36,6 +37,12 @@ public final class GameState {
     GameState(ReadyPosition ready, List<MoveRecord> history, Map<RepetitionKey, Integer> repetitions,
               Map<MagicRepetitionKey, Integer> magicRepetitions, Outcome outcome, Optional<Square> checkedKing,
               GameMode mode) {
+        this(ready, history, repetitions, magicRepetitions, outcome, checkedKing, mode, DrawOffers.INITIAL);
+    }
+
+    GameState(ReadyPosition ready, List<MoveRecord> history, Map<RepetitionKey, Integer> repetitions,
+              Map<MagicRepetitionKey, Integer> magicRepetitions, Outcome outcome, Optional<Square> checkedKing,
+              GameMode mode, DrawOffers drawOffers) {
         this.ready = ready;
         this.history = List.copyOf(history);
         this.repetitions = Map.copyOf(repetitions);
@@ -43,10 +50,19 @@ public final class GameState {
         this.outcome = outcome;
         this.checkedKing = checkedKing;
         this.mode = mode;
+        this.drawOffers = outcome == Outcome.ONGOING ? drawOffers : drawOffers.clearPending();
     }
 
     public GameMode mode() {
         return mode;
+    }
+
+    public DrawOffers drawOffers() {
+        return drawOffers;
+    }
+
+    GameState withDrawOffers(DrawOffers offers, Outcome outcome) {
+        return new GameState(ready, history, repetitions, magicRepetitions, outcome, checkedKing, mode, offers);
     }
 
     public Position position() {
@@ -82,7 +98,10 @@ public final class GameState {
     }
 
     public Optional<Color> winner() {
-        return outcome == Outcome.CHECKMATE ? Optional.of(position().activeColor().opponent()) : Optional.empty();
+        return switch (outcome) {
+            case CHECKMATE, RESIGNATION -> Optional.of(position().activeColor().opponent());
+            default -> Optional.empty();
+        };
     }
 
     Map<RepetitionKey, Integer> repetitions() {

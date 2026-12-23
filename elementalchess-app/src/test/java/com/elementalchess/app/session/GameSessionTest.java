@@ -54,8 +54,8 @@ class GameSessionTest {
         assertEquals(E2, session.selected());
         session.select(E2);
         assertSame(initial, session.state());
-        assertEquals(6, session.state().mana(Color.WHITE));
-        assertEquals(5, session.state().mana(Color.BLACK));
+        assertEquals(0, session.state().mana(Color.WHITE));
+        assertEquals(0, session.state().mana(Color.BLACK));
         assertEquals(0, session.state().readyPosition().halfTurn());
     }
 }

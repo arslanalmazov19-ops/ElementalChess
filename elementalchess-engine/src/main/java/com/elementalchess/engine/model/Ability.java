@@ -10,12 +10,14 @@ import java.util.stream.Collectors;
 public enum Ability {
     ROYAL_SHIELD(Type.KING, "Royal Shield", 3, 4),
     TELEPORTATION(Type.QUEEN, "Teleportation", 5, 5),
-    STONE_WALL(Type.ROOK, "Stone Wall", 3, 4),
+    PIERCING_STRIKE(Type.ROOK, "Piercing Strike", 3, 4),
     ICE_FREEZE(Type.BISHOP, "Ice Freeze", 4, 4),
-    DOUBLE_JUMP(Type.KNIGHT, "Double Jump", 4, 3),
-    FIRE_DASH(Type.PAWN, "Fire Dash", 2, 3);
+    DOUBLE_JUMP(Type.KNIGHT, "Double Jump", 4, 4),
+    FIRE_DASH(Type.PAWN, "Fire Dash", 2, 3),
+    SELF_THAW(Type.PAWN, "Self Thaw", 2, 3);
 
     private static final Map<Type, Ability> BY_PIECE = Arrays.stream(values())
+            .filter(ability -> ability != SELF_THAW)
             .collect(Collectors.toUnmodifiableMap(Ability::pieceType, Function.identity()));
 
     private final Type pieceType;

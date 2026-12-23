@@ -3,6 +3,7 @@ package com.elementalchess.engine.api;
 import com.elementalchess.engine.model.Ability;
 import com.elementalchess.engine.model.AbilityAction;
 import com.elementalchess.engine.model.CastlingRight;
+import com.elementalchess.engine.model.Effect;
 import com.elementalchess.engine.model.GameMode;
 import com.elementalchess.engine.model.MagicState;
 import com.elementalchess.engine.model.Mana;
@@ -33,20 +34,23 @@ class MagicAuditTest {
     @ParameterizedTest
     @EnumSource(Ability.class)
     void exactCostSinglePaymentSingleRegenerationAndStaleRequestRejection(Ability ability) {
-        var start = magicGame("6k1/8/8/4p3/8/2B5/4P3/KN1Q3R w - - 0 1");
+        var opening = magicGame("6k1/7p/8/4p3/7P/2B5/4P3/KN1Q3R w - - 0 1");
+        var effects = ability == Ability.SELF_THAW ? Set.of(new Effect(Effect.Kind.FREEZE, BLACK,
+                new Effect.PieceTarget(id(opening, "e2")), 1)) : Set.<Effect>of();
+        var start = ENGINE.newGame(withMagic(opening, new MagicState(new Mana(6, 5), Map.of(), effects), 2), GameMode.MAGIC);
         var action = ENGINE.legalAbilityActions(start).stream().filter(cast -> cast.ability() == ability)
                 .findFirst().orElseThrow();
         var almost = ENGINE.newGame(withMagic(start,
-                new MagicState(new Mana(ability.manaCost() - 1, 9), Map.of(), Set.of()), 0), GameMode.MAGIC);
+                new MagicState(new Mana(ability.manaCost() - 1, 5), Map.of(), effects), 2), GameMode.MAGIC);
         rejectCast(almost, action, ABILITY_UNAVAILABLE);
         var exact = ENGINE.newGame(withMagic(start,
-                new MagicState(new Mana(ability.manaCost(), 9), Map.of(), Set.of()), 0), GameMode.MAGIC);
+                new MagicState(new Mana(ability.manaCost(), 5), Map.of(), effects), 2), GameMode.MAGIC);
         var after = cast(exact, action);
         assertEquals(0, after.mana(WHITE));
-        assertEquals(10, after.mana(BLACK));
+        assertEquals(6, after.mana(BLACK));
         assertEquals(ability.cooldown(), after.cooldown(action.caster()));
         assertEquals(1, after.history().size());
-        assertEquals(1, after.readyPosition().halfTurn());
+        assertEquals(3, after.readyPosition().halfTurn());
         rejectCast(after, action, ABILITY_UNAVAILABLE);
     }
 
@@ -81,7 +85,7 @@ class MagicAuditTest {
     @Test
     void castlingIdentityIsMeaningfulButAnInterchangeableRookIdIsNot() {
         var state = magicGame("4k3/8/8/8/8/8/R7/4K2R w K - 0 1");
-        var ready = state.readyPosition();
+        var ready = withMagic(state, state.readyPosition().magic(), 2);
         var ids = new HashMap<>(ready.pieceIds());
         ids.put(square("a2"), new PieceId(100));
         var interchangeable = new ReadyPosition(ready.board(), ids, ready.enPassantPawn(), ready.magic(), 10);
@@ -98,7 +102,7 @@ class MagicAuditTest {
     @Test
     void enPassantIdentityCanBeRenamedButMissingIdentityMakesTheRightIneffective() {
         var state = magicGame("7k/8/8/3Pp3/8/8/8/K7 w - e6 0 1");
-        var ready = state.readyPosition();
+        var ready = withMagic(state, state.readyPosition().magic(), 2);
         var ids = new HashMap<>(ready.pieceIds());
         var renamedId = new PieceId(100);
         ids.put(square("e5"), renamedId);

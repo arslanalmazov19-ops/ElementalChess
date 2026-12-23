@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import static com.elementalchess.engine.api.ChessFixtures.*;
 import static com.elementalchess.engine.api.MagicActionFixtures.*;
@@ -43,7 +41,7 @@ class MagicPairIntegrationTest {
     @Test
     void freshlyCastWallBlocksFireDashUntilItExpires() {
         var start = magicGame("k7/8/8/3r4/4P3/8/8/7K b - - 0 1");
-        var blocked = cast(start, wall(start, "d5", "e5"));
+        var blocked = withLegacyWallAfterTurn(start, "e5");
         var dash = castOn(blocked, FIRE_DASH, "e4", "e6");
         rejectCast(blocked, dash, ILLEGAL_MOVE);
         var clear = play(blocked, "h1h2", "a8a7");
@@ -52,21 +50,22 @@ class MagicPairIntegrationTest {
     }
 
     @Test
-    void fireDashIgnoresShieldOnAdjacentPawnAndThatPawnCanTakeEnPassantAfterExpiry() {
+    void fireDashIgnoresShieldOnAdjacentPawnAndEnPassantRemovesItsOwnShield() {
         var start = magicGame("7k/8/3p4/8/4P3/8/8/K7 b - - 0 1");
         var sheltered = cast(start, castOn(start, ROYAL_SHIELD, "h8", "d6"));
         var victim = id(start, "d6");
         assertTrue(sheltered.readyPosition().magic().affects(Kind.SHIELD, victim));
         var dash = cast(sheltered, castOn(sheltered, FIRE_DASH, "e4", "e6"));
-        assertFalse(dash.readyPosition().magic().affects(Kind.SHIELD, victim));
+        assertTrue(dash.readyPosition().magic().affects(Kind.SHIELD, victim));
         var captured = play(dash, "d6e5");
+        assertFalse(captured.readyPosition().magic().affects(Kind.SHIELD, victim));
         assertEquals(id(start, "e4"), captured.history().getLast().capture().orElseThrow().pieceId().orElseThrow());
     }
 
     @Test
     void iceFreezeStopsFireDash() {
         var start = magicGame("7k/7b/8/8/4P3/8/8/K7 b - - 0 1");
-        var frozen = cast(start, castOn(start, ICE_FREEZE, "h7", "e4"));
+        var frozen = cast(start, freezeAndMove(start, "h7", "e4", "g8"));
         rejectCast(frozen, castOn(frozen, FIRE_DASH, "e4", "e6"), ABILITY_UNAVAILABLE);
     }
 
@@ -83,7 +82,7 @@ class MagicPairIntegrationTest {
     @Test
     void freshlyCastWallBlocksDoubleJumpLanding() {
         var start = magicGame("1n5k/8/8/2R5/8/8/8/K7 w - - 0 1");
-        var before = cast(start, wall(start, "c5", "c6"));
+        var before = withLegacyWallAfterTurn(start, "c6");
         rejectCast(before, jump(before, "b8", "c6", "e5"), ILLEGAL_MOVE);
         cast(before, jump(before, "b8", "a6", "b4"));
     }
@@ -91,22 +90,24 @@ class MagicPairIntegrationTest {
     @Test
     void iceFreezeStopsDoubleJump() {
         var start = magicGame("1n6/7k/8/4B3/8/8/8/K7 w - - 0 1");
-        var frozen = cast(start, castOn(start, ICE_FREEZE, "e5", "b8"));
+        var frozen = cast(start, freezeAndMove(start, "e5", "b8", "f4"));
         rejectCast(frozen, jump(frozen, "b8", "c6", "e5"), ABILITY_UNAVAILABLE);
     }
 
     @Test
-    void freshlyCastShieldStopsDoubleJumpCaptureButNotAFreeLandingElsewhere() {
+    void freshShieldRepelsDoubleJumpButDoesNotAffectALandingElsewhere() {
         var start = magicGame("1n5k/8/8/4P3/8/8/8/7K w - - 0 1");
         var protectedPawn = cast(start, castOn(start, ROYAL_SHIELD, "h1", "e5"));
-        rejectCast(protectedPawn, jump(protectedPawn, "b8", "c6", "e5"), ILLEGAL_MOVE);
+        var repelled = cast(protectedPawn, jump(protectedPawn, "b8", "c6", "e5"));
+        assertEquals(id(start, "e5"), id(repelled, "e5"));
+        assertTrue(repelled.readyPosition().magic().affects(Kind.STUN, id(start, "b8")));
         cast(protectedPawn, jump(protectedPawn, "b8", "c6", "d4"));
     }
 
     @Test
     void teleportationCrossesAFreshWallButCannotLandOnIt() {
         var start = magicGame("k7/8/8/8/3q4/4R3/8/7K w - - 0 1");
-        var walled = cast(start, wall(start, "e3", "e4"));
+        var walled = withLegacyWallAfterTurn(start, "e4");
         rejectCast(walled, castOn(walled, TELEPORTATION, "d4", "e4"), ILLEGAL_MOVE);
         cast(walled, castOn(walled, TELEPORTATION, "d4", "f4"));
     }
@@ -114,7 +115,7 @@ class MagicPairIntegrationTest {
     @Test
     void iceFreezeStopsTeleportation() {
         var start = magicGame("7k/8/8/8/3q4/8/8/B6K w - - 0 1");
-        var frozen = cast(start, castOn(start, ICE_FREEZE, "a1", "d4"));
+        var frozen = cast(start, freezeAndMove(start, "a1", "d4", "b2"));
         rejectCast(frozen, castOn(frozen, TELEPORTATION, "d4", "f4"), ABILITY_UNAVAILABLE);
     }
 
@@ -130,44 +131,43 @@ class MagicPairIntegrationTest {
     @Test
     void freshlyCastWallBlocksTheFreezeRay() {
         var start = magicGame("7k/8/5b2/3R4/3N4/8/8/K7 w - - 0 1");
-        var blocked = cast(start, wall(start, "d5", "e5"));
-        rejectCast(blocked, castOn(blocked, ICE_FREEZE, "f6", "d4"), ILLEGAL_MOVE);
+        var blocked = withLegacyWallAfterTurn(start, "e5");
+        rejectCast(blocked, freezeAndMove(blocked, "f6", "d4", "g5"), ILLEGAL_MOVE);
         var unblocked = play(start, "a1a2");
-        cast(unblocked, castOn(unblocked, ICE_FREEZE, "f6", "d4"));
+        cast(unblocked, freezeAndMove(unblocked, "f6", "d4", "g5"));
     }
 
     @Test
     void shieldIgnoresTheWallBetweenKingAndTarget() {
         var start = magicGame("7k/8/8/8/3pR3/8/8/K7 w - - 0 1");
-        var built = cast(start, wall(start, "e4", "e5"));
+        var built = withLegacyWallAfterTurn(start, "e5");
         var shielded = cast(built, castOn(built, ROYAL_SHIELD, "h8", "d4"));
         assertTrue(shielded.readyPosition().magic().walls().isEmpty());
         assertTrue(shielded.readyPosition().magic().affects(Kind.SHIELD, id(start, "d4")));
     }
 
     @Test
-    void shieldCannotPreventFreezeOnTheFollowingTurn() {
+    void iceShattersShieldWithoutFreezingOnTheFollowingTurn() {
         var start = magicGame("7k/8/2b5/8/4N3/8/8/7K w - - 0 1");
         var shielded = cast(start, castOn(start, ROYAL_SHIELD, "h1", "e4"));
         var frozen = cast(shielded, castOn(shielded, ICE_FREEZE, "c6", "e4"));
-        assertTrue(frozen.readyPosition().magic().affects(Kind.FREEZE, id(start, "e4")));
+        assertFalse(frozen.readyPosition().magic().affects(Kind.FREEZE, id(start, "e4")));
         assertFalse(frozen.readyPosition().magic().affects(Kind.SHIELD, id(start, "e4")));
     }
 
     @Test
-    void fourConsecutiveCastsPreserveChronologyIdentityAndEffectOwnership() {
-        var start = play(magicGame("k7/8/8/8/3q4/4R3/7B/7K w - - 0 1"), "h1g1", "a8a7");
-        var wall = cast(start, wall(start, "e3", "e4"));
-        var teleported = cast(wall, castOn(wall, TELEPORTATION, "d4", "f4"));
-        var frozen = cast(teleported, castOn(teleported, ICE_FREEZE, "h2", "f4"));
-        var shield = cast(frozen, castOn(frozen, ROYAL_SHIELD, "a7", "f4"));
+    void consecutiveCastsPreserveChronologyIdentityAndEffectOwnership() {
+        var start = play(magicGame("k7/4p3/8/8/3q4/4R3/7B/7K w - - 0 1"), "h1g1", "a8a7", "g1h1");
+        var teleported = cast(start, castOn(start, TELEPORTATION, "d4", "f4"));
+        var frozen = cast(teleported, freezeAndMove(teleported, "h2", "f4", "g3"));
         var queen = id(start, "d4");
-        assertEquals(queen, id(shield, "f4"));
-        assertEquals(4, shield.cooldown(queen));
-        assertEquals(List.of(STONE_WALL, TELEPORTATION, ICE_FREEZE, ROYAL_SHIELD), shield.history().stream().skip(2)
+        assertTrue(frozen.readyPosition().magic().affects(Kind.FREEZE, queen));
+        var dashed = cast(frozen, castOn(frozen, FIRE_DASH, "e7", "e5"));
+        assertEquals(queen, id(dashed, "f4"));
+        assertEquals(4, dashed.cooldown(queen));
+        assertEquals(List.of(TELEPORTATION, ICE_FREEZE, FIRE_DASH), dashed.history().stream().skip(3)
                 .map(record -> record.abilityAction().orElseThrow().ability()).toList());
-        assertEquals(Set.of(Kind.SHIELD), shield.readyPosition().magic().effects().stream()
-                .map(effect -> effect.kind()).collect(Collectors.toSet()));
+        assertTrue(dashed.readyPosition().magic().effects().isEmpty());
     }
 
     @Test
@@ -186,11 +186,11 @@ class MagicPairIntegrationTest {
 
     @Test
     void capturingAnEarlierCasterClearsTheirCooldownAndCannotReplayTheirCast() {
-        var start = magicGame("4r2k/8/8/8/4B3/8/8/K6n w - - 0 1");
-        var ability = castOn(start, ICE_FREEZE, "e4", "h1");
+        var start = magicGame("3r3k/8/8/8/4B3/8/8/K6n w - - 0 1");
+        var ability = freezeAndMove(start, "e4", "h1", "d5");
         var frozen = cast(start, ability);
         rejectCast(frozen, ability, ABILITY_UNAVAILABLE);
-        var captured = play(frozen, "e8e4");
+        var captured = play(frozen, "d8d5");
         assertTrue(captured.readyPosition().magic().effects().isEmpty());
         assertEquals(0, captured.cooldown(ability.caster()));
         rejectCast(captured, ability, ILLEGAL_MOVE);

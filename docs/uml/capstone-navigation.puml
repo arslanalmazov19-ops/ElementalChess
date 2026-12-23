@@ -1,0 +1,28 @@
+@startuml
+title ElementalChess Capstone - Local navigation
+[*] --> Account
+Account --> MainMenu : successful sign-in
+MainMenu --> Account : username menu / Log out
+MainMenu --> Classic : Classic Chess
+MainMenu --> Elemental : Elemental Chess
+MainMenu --> Archive : Game Archive
+Archive --> MainMenu : Back
+MainMenu --> Settings : Settings
+Classic --> Settings : result / Settings
+Elemental --> Settings : result / Settings
+Settings --> MainMenu : Back from menu
+Settings --> Classic : Back to Classic result
+Settings --> Elemental : Back to Elemental result
+state Settings {
+  state General
+  state Themes
+  state Data
+  [*] --> General
+  General <--> Themes : switch tab
+  General <--> Data : switch tab
+  Themes <--> Data : switch tab
+  Data --> Data : backup / cancelled or failed restore
+}
+Settings --> Account : successful restore
+MainMenu --> [*] : Exit
+@enduml

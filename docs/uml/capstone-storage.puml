@@ -1,0 +1,36 @@
+@startuml
+skinparam linetype ortho
+
+package "JavaFX application" {
+  [Navigation] --> [AccountController]
+  [Navigation] --> [MainMenu]
+  [MainMenu] ..> [Session] : display authenticated username
+  [Navigation] --> [GameController]
+  [Navigation] --> [ArchiveController]
+  [Navigation] --> [SettingsView]
+  [SettingsView] --> [BackupView] : Data tab
+  [AccountController] --> [LocalAccounts]
+  [GameController] --> [Game engine] : immutable GameState
+  [ArchiveController] --> [GameArchive]
+  [BackupView] --> [ProfileBackup]
+  [LocalAccounts] --> [Session] : issue and invalidate
+  [LocalAccounts] --> [Database]
+  [GameArchive] --> [Session] : require session and protect fields
+  [GameArchive] --> [Database]
+  [ProfileBackup] --> [Database]
+}
+database "SQLite profile" {
+  entity "users" as users
+  entity "login_state" as login
+  entity "games" as games {
+    private_notes
+    private_analysis
+  }
+  entity "moves" as moves
+  users ||--o{ games : user_id
+  games ||--o{ moves : game_id
+}
+[Database] --> users
+[Database] --> login
+[Database] --> games
+@enduml

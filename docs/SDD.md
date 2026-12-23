@@ -1,135 +1,85 @@
-# Software Design Document — Elemental Chess
+# Software Design Document — ElementalChess Capstone M4
 
-**Version:** 0.1 — design candidate  
-**Date:** 2026-12-09  
-**Requirements baseline:** [SRS v2.0](SRS_v2.md), candidate after review  
-**Scope:** MVP; no implementation is included.
+- **Baseline** — [Capstone navigation](SRS_v4.2_Capstone.md), [Capstone v4.1](SRS_v4.1_Capstone.md) and [SRS v3.2](SRS_v3.2.md)
+- **Scope** — Implemented two-player desktop application
+- **Evidence** — [Test plan and baseline](TestPlan.md)
 
-## 1. Purpose and design drivers
+## 1. Modules and dependency boundaries
 
-The design realizes the offline two-player desktop chess variant in SRS v2. It preserves all six abilities, atomic actions, the two king-safety checkpoints, and the specified outcome precedence. FR and NFR identifiers refer to SRS v2; this document does not amend that specification. Open decisions OD-01 through OD-06 remain pending stakeholder approval or validation.
+The root Maven project aggregates two modules.
 
-## 2. Architecture and build boundaries
+| Module | Implementation and dependencies |
+| --- | --- |
+| `elementalchess-engine` | Java 25, pure game rules and immutable snapshots. Runtime classes depend on `java.base`. JUnit 5 is test-only. |
+| `elementalchess-app` | JavaFX 25 with FXML and CSS, SQLite/JDBC and the engine. It owns interaction, animation, authentication and persistence. |
 
-Use a Maven parent POM with two child modules. The engine uses Java 21 only at runtime; JUnit is a test-scope dependency, not a runtime layer. The application depends on the engine and JavaFX 21. No engine dependency on application, JavaFX, filesystem, network, or UI toolkit is permitted. Dependency direction is application → engine. JDK 21 and Maven are development prerequisites. Exact patch versions and packaging are deferred to build setup.
+The engine has packages for its public facade and snapshots (`api`), immutable rule values (`model`), movement, attack and ability rules (`rules`), and pure candidate simulation (`transition`). The JavaFX module owns `controller`, `session`, `view`, `model`, `db` and `security` classes. SQLite persists local accounts and completed games. See the [storage diagram](uml/capstone-storage.puml).
 
-```text
-ElementalChess/
-  pom.xml                         # Maven aggregator/parent
-  elementalchess-engine/
-    pom.xml
-    src/main/java/com/elementalchess/engine/
-      api/                        # GameEngine, immutable request/result contracts
-      model/                      # Position, GameState, Piece, effects, rights
-      rules/                      # OrdinaryMoves, AbilityRules, AttackDetector
-      transition/                 # TurnTransition, LegalActionGenerator
-      outcome/                    # RepetitionKeyFactory, OutcomeEvaluator
-    src/test/java/com/elementalchess/engine/
-  elementalchess-app/
-    pom.xml
-    src/main/java/com/elementalchess/app/
-      controller/                 # Menu, game, rules and settings controllers
-      session/                    # GameSession, SessionSettings, PendingSelection
-      view/                       # Board rendering, status and effect indicators
-    src/main/resources/           # FXML, CSS, bundled assets
-    src/test/java/com/elementalchess/app/
-  docs/
-```
+## 2. Domain and public API
 
-Proposed standalone rule test command from root: `mvn -pl elementalchess-engine test`. The parent shall not inject JavaFX into engine dependencies. The application shall be packaged with documented runtime prerequisites or bundled runtime; offline use is required after installation. Build-time downloads are allowed by SRS.
+| Type | Responsibility |
+| --- | --- |
+| `GameEngine` | Creates games, lists legal actions, inspects availability, commits actions, evaluates outcomes and validates resignation, repetition claims and draw agreements. |
+| `GameState` | Immutable snapshot combining a `ReadyPosition`, move history, both repetition maps, draw-offer state, mode, result and checked king. |
+| `ReadyPosition` | Board, stable square-to-piece identity map, en passant pawn identity, magic state and half-turn number. |
+| `Position` | Piece arrangement, active side, castling rights, en passant squares and quiet half-turn counter. Used directly in classic Perft. |
+| `MagicState` and `Effect` | Immutable mana, per-piece cooldown and timed effects. Effects have kind, owner, target identity or terrain square, and creation half-turn. |
+| `Action` | Ordinary `Move` or `AbilityAction`. The latter carries caster ID, spell, target and optional intermediate landing, bishop follow-up or promotion. |
+| `MoveRecord` | Original square, requested action, actual movement if any, capture, castling, identity, shield impact and shields that naturally expired on this transition. |
+| `DrawOffers` | One optional sender, each side's remaining allowance and immutable negotiation event list. Lives in `GameState` outside the position. |
 
-## 3. Domain model and contracts
+`legalActions` returns ordinary move options. `legalAbilityActions` and `allLegalActions` expose complete actions; the latter combines ordinary and magical actions. For staged UI selection, `abilitySelectionPrefix` distinguishes a Double Jump first landing, an unshielded Ice Freeze target and a direct shield-breaking target. `inspectAbility` gives the caster's spell, cooldown and reasons.
 
-| Element | Responsibility / invariant |
-|---|---|
-| Position | Immutable ready-state rule data: 8×8 occupancy, active color, mana, cooldowns, effects, rights, effective/raw en passant data as appropriate, quiet half-turn counter. One king per color. |
-| Piece | Stable ID, type, color, movement eligibility, nonnegative cooldown. Promotion changes type but preserves ID. |
-| Effect | Kind (SHIELD, FREEZE, WALL), caster owner color, target piece ID or square, expiry at next owner turn. No duplicate same-kind effects on target. No dependency on surviving caster. |
-| CastlingRights | Four rights tied to original king/rook identities; no rights for promoted rooks. |
-| EnPassantRight | Pawn ID, actual landing square and crossed square; valid only on immediately following action. |
-| GameState | Immutable position, chronological committed records, repetition counts and outcome. Terminal states may not accept gameplay actions. |
-| Action | Closed request family: OrdinaryMove(from,to,promotion?), AbilityAction(caster,target,intermediate?,promotion?). Capture, cost, and cooldown are derived by engine, not supplied by caller. |
-| ActionRecord | Actor, type, origin, target(s), ability, capture and promotion details as applicable. |
-| TransitionResult | Accepted candidate Position or rejection with reason; no published mutation. |
-| ActionResult | Accepted new GameState or rejection referencing unchanged state and reason. |
-| GameSession | App-owned current immutable GameState and transient PendingSelection; handles restart, resign and confirmed navigation. |
-| SessionSettings | Highlighting defaults true; retained in app session across games. Not part of rule state or repetition. |
+`submit` returns a new snapshot on acceptance and the original snapshot on rejection. `offerDraw`, `answerDraw`, both forms of `claimDraw`, and `resign` are separate game commands. They change no move, resource or repetition counters. A prospective repetition claim validates the chosen ordinary move through the rules, then ends the game without committing that move.
 
-Coordinates use row/file indices 0–7 internally, with a single mapping to chess notation; White pieces start at ranks 1–2 and the queen at d1. Collections and snapshots must be immutable or defensively copied, including nested values. No UI properties in the engine. An engine state constructor/fixture builder validates structural consistency; fixture setup is test-only or internal.
+## 3. Rule processing and commit
 
-### 3.1 Engine facade (conceptual, not Java source)
+1. `OrdinaryMoves` validates ordinary geometry and simulates actual displacement or collision. `AbilityRules` provides candidate geometry and spell eligibility. `AttackDetector` computes ordinary attacks independently of legal move generation or outcome.
+2. `TurnTransition` checks identities, freeze, Stun, resources and full action parameters. A cast reserves cost and cooldown in a temporary state and removes the caster's shield there. Illegal actions discard this state. Double Jump also checks the intermediate board. Castling checks start, transit and final safety.
+3. Simulate the actual board result. A shield collision stages removal of the target's shield and Stun of the attacker. The target survives and actual displacement may be absent. Ice against a shield instead stages a stationary shield break. Captures remove target identities, effects and cooldowns, and actual protected movement removes a shield. The working board must leave the acting king safe.
+4. Decrement cooldowns that were already active on the outgoing side. Advance the half-turn, expire effects at their deadline and recheck the acting king if synthetic terrain expiry changed attack lines. Regenerate incoming mana only after the opening exception. Publish the candidate to the facade.
+5. `GameEngine` records the move, counts the new ready position and evaluates legal actions and outcomes. It resolves a pending offer as declined if the recipient successfully plays any chess action. Terminal snapshots clear pending offers.
 
-| Operation | Contract |
-|---|---|
-| `newGame()` | Standard initial board; White ready mana 6, Black 5; initial repetition counted once; no history. |
-| `legalActions(state)` | All fully specified legal ordinary and ability actions; empty for terminal game. No state mutation. |
-| `submit(state, action)` | Reject terminal, invalid or incomplete actions; otherwise commit exactly one action and return new state including outcome. |
-| `inspectPiece(state, square)` | Read-only availability and reason information derived from engine validation; UI may group legal actions by target. |
-| `resign(state)` | End live game with opponent victory; actor is current active player. UI confirms before invoking. No fabricated move history or repetition increment. |
+One accepted action produces one move record. `Impact` preserves the attempted target of a collision separately from its actual movement. `expiredShields` marks deadline expiry rather than absorption, shield breaking, or removal by movement or casting. Stationary actions have no movement payload.
 
-Resignation actor is a proposed UI convention (active player resigns); confirm during design review. Restart calls `newGame()` only after confirmation where required. Controllers must never bypass engine validation even when highlights are disabled.
+## 4. Position identity and negotiation
 
-## 4. Rule processing
+`RepetitionKey` normalizes classical board data. `MagicRepetitionKey` also normalizes relevant castling identities, mana, cooldown and effects to squares, with relative expiry and an opening-phase flag for the first incoming turn. An en passant right enters the key only if a candidate passes mode-appropriate validation. The magic key uses the pure transition layer to avoid outcome recursion. A position key excludes draw offers and allowances; the facade never counts negotiation as a chess position change.
 
-### 4.1 Atomic transition and legal generation
+`DrawOffers` stores two allowances independently and permits one pending offer. The active recipient may answer it. Explicit decline or a committed response action reduces the sender's allowance; a valid opposing offer resets an exhausted allowance to two. Ending the game clears the pending offer and preserves its event log. Starting a new game initializes both allowances and an empty log.
 
-`TurnTransition.tryAction(position, action)` is a pure candidate operation and implements SRS §5.2 steps 1–5. The candidate never publishes state or evaluates terminal outcomes. Validate ownership, freeze, geometry, occupancy, walls, shield restrictions, rights, mana, cooldown, full target and promotion. For castling check start, transit with king relocated and rook at home, and destination; for Double Jump check intermediate and final safety. Simulate action, remove captured-target effects, apply promotion, update rights/quiet counter, deduct cost and set new cooldown, then check acting king before expiry. Decrement outgoing surviving pieces with positive cooldown at turn start, excluding the new cast. Switch side, expire incoming-owner effects simultaneously, and check the previous acting king again. Regenerate incoming mana to cap 10. Reject atomically at any failure.
+## 5. Presentation and interaction
 
-`LegalActionGenerator` enumerates geometry candidates (including all four promotion choices, both castling directions and two-stage knight paths), filters through `tryAction`, and never calls `submit`, outcome evaluation or repetition counting. `AttackDetector` uses ordinary attack geometry with walls; ignores freeze and pins as attack suppressors and ignores magical attack reach. A shield affects capture legality, not attack geometry. Avoid deriving attacks from legal moves, which would introduce circular king-safety checks.
+`ElementalChessApplication` opens the local setup or login view. `Navigation` owns one stage and guards its authenticated routes. `MainMenu` maps the two primary actions directly to the corresponding game modes. It shows the authenticated session's username in a JavaFX menu button. Selecting Log out delegates to the existing session cleanup.
 
-`submit` calls `tryAction`, constructs next history and repetition counts, evaluates outcome, then returns the final immutable state in a single accepted result. The app publishes it once; invalid actions and cancelled selections do not touch authoritative state. At a ready state, outcome evaluation checks legal actions and check first, then bare kings, fivefold repetition, 150 quiet half-turns. Nonterminal check does not prevent automatic draw. The initial ready state is also counted. The outcome evaluator must call internal position-level generation, not the terminal-guarded public facade.
+Opening Settings from a result retains the existing game view and snapshot. `UiPreferences` saves the applied locale, theme and legal-dot preference using local Java Preferences. Theme thumbnails draw the same resource layers as the playing screen. The Data tab embeds `BackupView`, which delegates to `ProfileBackup` and uses a FileChooser and confirmation dialogs. Data actions are immediate. The General and Themes tabs and Back are disabled during a file operation. Successful restore clears the active session and opens login.
 
-### 4.2 Repetition and special move data
+`GameController` owns FXML interaction, bilingual history, confirmations, the anchored promotion popup, and result actions. `GameSession` holds the snapshot, caches ordinary actions and prospective claims, and filters complete ability candidates by pending selection. Q and Escape can clear a staged cast locally. Input unlock is guarded by the identity of the snapshot that initiated the animation.
 
-Canonical key includes occupancy by type/color, active player, rights, effective en passant squares, both mana balances, per-square cooldown, pawn eligibility and effect kind/target/owner/duration. Normalize target IDs to occupied squares for identity-independent equivalence; preserve meaningful rights and movement eligibility. Exclude raw interchangeable IDs, history, quiet counter and UI state. Effective en passant is determined by testing only en passant candidates through `tryAction`; no recursion through outcome or repetition. Each committed action clears prior EP, sets new right only after a two-square pawn advance ending as a pawn. Quiet counter resets for pawn movement or capture, otherwise increments. See SRS §§5.5–5.7.
+`GameLayout` computes panel and board geometry from the viewport. History and result overlays have independent positioning. `BoardView` uses one canvas-space geometry for cells, input, animation, and marks. `VisualAssets` caches board, frame, background, and effect layers under `com/elementalchess/app/assets`. `PieceSprites` draws the 256 px canvases, contact shadows, and a spectral outline derived from each rook. `BoardMagic` projects statuses and durations from the engine. `MaterialSummary` derives captures from move records and scores the current pieces, including promotions. `ManaMeter` draws six segments.
 
-### 4.3 Ability design
+The asset namespace has `menu/` for the library and control artwork, `themes/<id>/` for each background, board, and frame, `pieces/<side>/` for the approved transparent chess figures, `effects/` for reusable status layers, and `fonts/` for the typefaces and their license.
 
-Use one rules registry keyed by current piece type. Each rule generates complete candidates and validates geometry/targets; resource checks and transition order remain centralized. Do not create six independent turn engines.
+The main timelines retain their v3.2 durations. Elemental promotion adds a destination transformation of 270 ms, overlapping Fire Dash after the pawn reaches the destination. Classic promotion follows the ordinary move timeline. Scene disposal and restart clear the board's transient state and cancel pending overlays. Residual Fire Dash particles run outside the main input lock.
 
-| Piece / rule | Mana | Cooldown | Rule-specific handling |
-|---|---:|---:|---|
-| King / Royal Shield | 3 | 4 | Friendly non-king target anywhere; prevent all captures; reject duplicate shield. |
-| Queen / Teleportation | 5 | 5 | Empty wall-free Chebyshev distance 1–2; ignores intermediate obstacles. |
-| Rook / Stone Wall | 3 | 4 | Orthogonally adjacent empty wall-free square; blocks movement/attack paths. |
-| Bishop / Ice Freeze | 4 | 4 | First visible enemy non-king on diagonal; blocks move, cast, castling; attacks remain. |
-| Knight / Double Jump | 4 | 3 | Two L jumps; first empty; both landings wall-free, distinct final from origin; capture only second; both safety checks. |
-| Pawn / Fire Dash | 2 | 3 | Two forward empty wall-free squares from any valid rank; promotion or new EP right as specified. |
+## 6. Accounts, archive and backup
 
-Effects expire at start of caster owner's next turn; captured caster does not remove surviving effects. Freeze and shield may coexist. A promoted piece inherits ID/effects/cooldown, using new ability when cooldown reaches zero; ordinary promotion receives normal decrement, Fire Dash promotion retains 3. Walls are never captured or occupied. Numerical values remain provisional for playtesting (OD-01).
+`LocalAccounts` issues a `Session` after verifying the password. It tracks failure count and deadline in `login_state`. The single worker serializes expensive local operations outside JavaFX. The process holds a profile file lock while the app is open. Every JDBC transaction opens its own connection, enables foreign keys and uses a try-with-resources boundary.
 
-## 5. Application and interaction design
+`GameArchive` authorizes each request against the open database. A match ID remains stable until the player starts a new match. Saves insert the match and its moves atomically. `record_v1` stores named fields for piece identity, displacement, promotion, special ability targets, captures and shield impacts. A left join supports counts including zero-move matches. Game deletion cascades to moves.
 
-Menu offers New Game, Rules, Settings, Exit. The game view displays board, turn, both mana balances, selected piece, ability availability and reason, cooldown, effects, history and outcome plus restart/resign/menu controls. Use FXML/CSS for presentation; no remote assets. At 1280×720/100% scaling essential controls must remain usable. Text/symbols supplement colors. Rules screen follows SRS §5.
+`PasswordHash` uses PBKDF2-HMAC-SHA-256. `PrivateFields` derives a key from an independent salt and stores Base64 IV + authenticated ciphertext in each private column. AES-GCM associated data binds the field, the account ID and the match UUID. Thread and session closure release plaintext views and clear the app's retained key buffer. JVM and provider objects follow their own memory lifetimes.
 
-Selection is UI-only. `PendingSelection` tracks selected piece, ordinary/ability mode, first knight landing and promotion choice. Generate complete legal actions and filter by selected prefix; when highlighting is off, suppress markers only. The user may still attempt invalid destinations and receive a readable rejection. Promotion or second jump completes one action; cancellation does not mutate engine. Refresh all derived indicators after commit; invalidate stale selections and cached targets when game state changes. Cancel confirmation restores pending selection. Window close is intercepted for unfinished games, as are replacement, return to menu, restart and resignation according to FR-11/19. Terminal games may be left without unfinished-game confirmation. No active but nonfunctional future features.
-
-Controllers run on JavaFX application thread for UI state. Initial implementation may compute synchronously only if latency target passes. If profiling requires worker execution, use immutable snapshots, a session revision token, a single in-flight commit, and FX-thread publication; discard stale results. No concurrent writes to authoritative state. This is a design option, not an additional requirement.
-
-## 6. Quality, testing and delivery
-
-See [TestPlan.md](TestPlan.md) for traceability and evidence. Use deterministic headless JUnit fixtures, parameterized ability cases and full snapshot comparisons; application integration/UI tests and manual Windows smoke/benchmark tests cover the presentation. NFR-01 requires every measured response ≤200 ms under SRS §7.2; do not substitute an engine-only benchmark. Provisional hardware and Windows 10/11 compatibility are unverified. No network during installed gameplay. No tests have been executed.
+`ProfileBackup` calls the SQLite driver's native backup API. Restore checks the candidate's version, schema, integrity and foreign keys on a staged file, then requests atomic replacement of the active database. The stage must be on the same filesystem, and active SQLite sidecars block replacement. Successful restore invalidates the session and displays login.
 
 ## 7. Diagram index
 
-- [Use cases](uml/use-case.puml): local player interactions and confirmations.
-- [Class diagram](uml/class-diagram.puml): logical responsibilities and dependency direction; not a complete class API.
-- [Sequence](uml/sequence-diagram.puml): atomic action and outcome evaluation.
-- [State machine](uml/state-diagram.puml): UI/session selection and lifecycle (not a substitute for rule state).
-- [Component diagram](uml/component-diagram.puml): Maven module boundaries and future features excluded from MVP.
+- [Class diagram](uml/class-diagram.puml)
+- [Component diagram](uml/component-diagram.puml)
+- [Sequence diagram — committing actions and negotiating](uml/sequence-diagram.puml)
+- [State diagram — gameplay, selection and draw offer](uml/state-diagram.puml)
+- [Use cases](uml/use-case.puml)
+- [Capstone storage and application tiers](uml/capstone-storage.puml)
+- [Authenticated menu and settings flow](uml/capstone-navigation.puml)
 
-## 8. Design decisions and unresolved items
-
-| Decision | Status |
-|---|---|
-| DD-01: two Maven modules, immutable value state, one pure transition pipeline | Proposed; review before implementation. |
-| DD-02: single ability registry, no JavaFX in engine, UI-only pending selection | Proposed; follows SRS separation. |
-| DD-03: active player resignation convention; FXML/CSS; synchronous-first UI | Proposed; confirm usability and performance. |
-| OD-01–03: balance, variant rules, draw precedence | Preserve candidate SRS values/rules; stakeholder approval and playtest pending. |
-| OD-04: MVP scope and session-only settings | Preserve candidate SRS scope; approval pending. |
-| OD-05: minimum hardware/latency | Benchmark on both target Windows versions; no verified results yet. |
-| OD-06: course format and stakeholder approval | Confirm before treating SRS/SDD as approved baseline. |
-
-Review note: some SRS effect-following subcases (e.g., moving a still-shielded friendly piece or promoting while a friendly shield is active) may be unreachable through normal turns because the shield expires before its owner acts again. Test identity preservation at the rule/model fixture level without presenting such a fixture as a reachable game; request clarification in requirements review if end-to-end reachability is intended. Do not change the expiry rule silently.
-
-Deferred: AI uses legalActions/submit; persistence serializes complete validated ready state and history; audiovisual effects observe committed results. No implementation, public feature controls, or extra modules for these are required in MVP.
+Deferred design directions are listed in the [development backlog](balance-backlog.md).
